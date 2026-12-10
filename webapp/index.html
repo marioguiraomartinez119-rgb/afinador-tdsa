@@ -13,7 +13,11 @@
   header { padding:12px 18px; background:#1c2b22; color:#fff; }
   header h1 { margin:0; font-size:19px; }
   header p { margin:2px 0 0; color:#b8c9bd; font-size:13px; }
-  main { max-width:900px; margin:0 auto; padding:14px; display:grid; gap:14px; }
+  /* minmax(0,1fr) y min-width:0: sin esto la columna de la rejilla crece con el contenido
+     más ancho (canvas, tablas) y en el móvil la página queda más ancha que la pantalla */
+  main { max-width:900px; margin:0 auto; padding:14px; display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+  main > section { min-width:0; }
+  @media (max-width:480px) { main { padding:8px; gap:10px; } section { padding:12px 10px; } #nota { font-size:60px; } }
   section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
   h2 { margin:0 0 10px; font-size:16px; }
   .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
