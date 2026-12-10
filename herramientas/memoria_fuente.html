@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Memoria A1 Afinador</title></head>
+<body>
+
+<p class="portada1">Afinador de instrumentos en el móvil</p>
+<p class="portada2">Detección de la nota y de su desviación en cents en tiempo real con FIR, diezmado y YIN</p>
+<p class="portada3">Trabajo del 2.º parcial · Tratamiento Digital de Señal Aplicado · curso 2026-27<br>
+Tema A1 del catálogo · Profesor: Rafael Berenguer Vidal</p>
+<p class="portada3"><b>Mario Guirao Martínez</b> · <b>Sergio Antonio Medina Campillo</b></p>
+<p class="portada3">Diciembre de 2026</p>
+<p class="portada4">Aplicación: https://marioguiraomartinez119-rgb.github.io/afinador-tdsa/ · Código: https://github.com/marioguiraomartinez119-rgb/afinador-tdsa</p>
+
+<p class="salto">&nbsp;</p>
+<p class="indice">Índice</p>
+<p>@@TOC@@</p>
+<p class="salto">&nbsp;</p>
+
+<!-- ===================================================================== 1 -->
+<h1>1. Introducción y objetivo</h1>
+<p>Un afinador indica qué nota está sonando y cuánto se aparta de la afinación correcta. Hemos construido uno como <b>aplicación web</b>: se abre en el navegador del móvil, no hay que instalar nada y usa el micrófono del propio teléfono. En tiempo real muestra:</p>
+<ul>
+<li>la nota detectada (Do–Si y C–B, con su octava);</li>
+<li>la desviación en <b>cents</b> respecto a la afinación temperada (La4 = 440 Hz) con una aguja de ±50 cents;</li>
+<li>un estroboscopio que se para cuando la nota está afinada;</li>
+<li>el espectro y la función de YIN de la trama, para ver qué pasa por dentro.</li>
+</ul>
+<p>Con esto se cumple el mínimo exigible del tema A1: nota detectada y desviación en cents en tiempo real. Además incorpora dos de las ampliaciones del catálogo, la <b>afinación cuerda a cuerda</b> (guitarra y ukelele, con indicación de tensar o aflojar) y el <b>modo estroboscópico</b>. Como no disponemos de guitarra sino de flautas dulces, hemos ampliado el rango hasta 2,6 kHz con un modo de diezmado menor que se activa automáticamente. Añadimos también un generador de tonos y una herramienta de medida que guarda los resultados en CSV, para medir el error con un micrófono real.</p>
+<p>El objetivo técnico es estimar la frecuencia fundamental f<sub>0</sub> con un error de pocos cents, sin errores de octava y con poco coste de cálculo. Un cent es la centésima parte de un semitono; el oído entrenado distingue unos 5 cents, que es la tolerancia que usamos para dar una nota por afinada. Para conseguirlo, la señal pasa por cuatro bloques programados a mano y validados frente a MATLAB: filtro antialiasing FIR, diezmado, algoritmo YIN e interpolación parabólica.</p>
+
+<!-- ===================================================================== 2 -->
+<h1>2. Arquitectura del sistema</h1>
+<h2>2.1. Hardware y software</h2>
+<table class="t">
+<tr><th>Elemento</th><th>Qué se usa</th><th>Para qué</th></tr>
+<tr><td>Plataforma</td><td>Móvil Android o iOS (también un PC) con un navegador moderno</td><td>Adquisición, procesado y visualización: no hace falta hardware adicional</td></tr>
+<tr><td>Adquisición</td><td>Web Audio API: <i>getUserMedia</i> + <i>ScriptProcessorNode</i> de 2048 muestras</td><td>Muestras del micrófono a 48 kHz (44,1 kHz en algunos dispositivos) en coma flotante de 32 bits</td></tr>
+<tr><td>Procesado</td><td>JavaScript sin librerías (<i>webapp/dsp.js</i>, unas 200 líneas)</td><td>FIR, diezmado, YIN, interpolación, nota y cents, FFT del espectro</td></tr>
+<tr><td>Publicación</td><td>GitHub Pages (HTTPS)</td><td>El navegador sólo da acceso al micrófono en páginas seguras (HTTPS o localhost)</td></tr>
+<tr><td>Validación y medidas</td><td>MATLAB R2026a con Signal Processing Toolbox</td><td>Misma cadena en MATLAB, comparación muestra a muestra con JavaScript, medidas y figuras</td></tr>
+<tr><td>Desarrollo</td><td>Claude (Anthropic) como asistente, Visual Studio Code, Git y GitHub</td><td>Ver el apartado 6</td></tr>
+</table>
+
+<h2>2.2. Diagrama de bloques</h2>
+<p>La Figura 1 muestra la cadena completa, desde el instrumento hasta la pantalla. Los bloques con borde naranja (★) están programados explícitamente y validados frente a MATLAB. La Tabla 1 indica en cada punto de la cadena la frecuencia de muestreo, el formato de los datos y el tamaño del bloque o de la ventana.</p>
+{{FIG:fig_diagrama.png|16.5|Figura 1. Diagrama de bloques del afinador. Fila de arriba: adquisición y diezmado. Fila de abajo: estimación de f<sub>0</sub> y presentación.}}
+<p class="pie">Tabla 1. La señal en cada punto de la cadena (valores para fs = 48 kHz).</p>
+<table class="t">
+<tr><th>Punto</th><th>Frecuencia de muestreo</th><th>Formato</th><th>Tamaño de bloque / ventana</th></tr>
+<tr><td>Salida del ADC (Web Audio)</td><td>f<sub>s</sub> = 48 kHz</td><td>float32 en [−1, 1], 1 canal</td><td>bloques de 2048 muestras (42,7 ms): una estimación por bloque</td></tr>
+<tr><td>Búfer circular</td><td>48 kHz</td><td>float32</td><td>último segundo (48 000 muestras). Se usan las últimas (N−1)·D + L = 4155 (×4) o 4157 (×2)</td></tr>
+<tr><td>Salida del FIR + diezmado</td><td>f<sub>s</sub>' = 12 kHz (×4) o 24 kHz (×2)</td><td>float64</td><td>trama de N = 1024 (×4) o 2048 (×2) muestras = 85,3 ms</td></tr>
+<tr><td>Función de YIN</td><td>dominio del retardo τ</td><td>float64</td><td>τ ∈ [4, 200] (×4) o [9, 400] (×2); ventana de suma W = N − τ<sub>máx</sub> = 824 o 1648 muestras (68,7 ms)</td></tr>
+<tr><td>Estimación f<sub>0</sub></td><td>una cada 42,7 ms (23,4 por segundo)</td><td>número real (Hz) + confianza</td><td>mediana de las 5 últimas estimaciones válidas (213 ms)</td></tr>
+<tr><td>Espectro en pantalla</td><td>48 kHz</td><td>float64, dB</td><td>FFT radix-2 propia de 4096 puntos con ventana de Hann</td></tr>
+</table>
+
+<h2>2.3. Funcionamiento de la aplicación</h2>
+<p>Cada vez que el navegador entrega un bloque de 2048 muestras, la aplicación copia el bloque en el búfer circular y ejecuta la cadena sobre las últimas muestras:</p>
+<ol>
+<li>filtra y diezma a 12 kHz;</li>
+<li>calcula la función de YIN y su mínimo, y lo refina con la parábola;</li>
+<li>descarta la trama si es silencio (valor eficaz &lt; 10<sup>−3</sup>) o si la confianza es baja (1 − d'(τ) &lt; 0,5);</li>
+<li>suaviza con la mediana de las cinco últimas estimaciones y convierte la frecuencia en nota y cents.</li>
+</ol>
+<p>En el <b>modo automático</b>, si la etapa a 12 kHz da una nota de más de 1 kHz, se repite el análisis a 24 kHz (apartado 4.2). La Figura 2 muestra la interfaz.</p>
+{{FIG2:captura_afinador.jpg|captura_por_dentro.jpg|7.9|Figura 2. La aplicación con una cuerda La2 desafinada −12 cents (señal sintética del banco de pruebas). Izquierda: nota, aguja, consejo «tensa la cuerda», estroboscopio y cuerdas de la guitarra. Derecha: espectro de la trama y función d'(τ) con el periodo encontrado.}}
+
+<!-- ===================================================================== 3 -->
+<h1>3. Fundamento teórico de cada bloque</h1>
+<h2>3.1. Señal de entrada</h2>
+<p>El micrófono entrega x[n] = x<sub>a</sub>(nT<sub>s</sub>), con T<sub>s</sub> = 1/f<sub>s</sub>. Un sonido afinado es casi periódico, x[n] ≈ x[n + P], y su espectro está formado por armónicos en k·f<sub>0</sub>. En una cuerda real los parciales están algo por encima de k·f<sub>0</sub> (inarmonicidad): f<sub>k</sub> = k·f<sub>0</sub>·√(1 + Bk²). El micrófono del móvil atenúa mucho por debajo de unos 150 Hz. Por eso, en las cuerdas graves (Mi2 = 82 Hz, La2 = 110 Hz) el segundo armónico suele ser más fuerte que la fundamental, y buscar el pico del espectro da la octava de arriba. Este es el problema que condiciona la elección del algoritmo.</p>
+
+<h2>3.2. Filtro antialiasing FIR por el método de ventanas</h2>
+<p>Antes de diezmar hay que eliminar lo que está por encima de la nueva frecuencia de Nyquist, f<sub>s</sub>/(2D) = 6 kHz, porque si no se replegaría sobre la banda útil. Usamos un paso bajo FIR de fase lineal diseñado por enventanado de la respuesta ideal:</p>
+<p class="eq">h[n]=w[n]⋅(2f_c)/f_s ⋅sinc(((2f_c)/f_s)⋅(n-M)),    M=(L-1)/2,  n=0,…,L-1</p>
+<p class="eq">w[n]=0,54-0,46 cos((2πn)/(L-1))   (Hamming)</p>
+<p>Al final los coeficientes se normalizan para que Σh[n] = 1, es decir, ganancia unidad en continua. Con L = 63 y ventana de Hamming:</p>
+<ul>
+<li>el lóbulo principal tiene una anchura de transición aproximada Δf ≈ 3,3·f<sub>s</sub>/L ≈ 2,5 kHz;</li>
+<li>los lóbulos secundarios quedan por debajo de −53 dB.</li>
+</ul>
+<p>Con f<sub>c</sub> = 4,25 kHz la banda de paso llega hasta unos 3 kHz (más que el rango del afinador, 2,6 kHz) y a partir de 6 kHz la atenuación es de 55–59 dB (medida: −59 dB a 7 kHz). El retardo de grupo es constante, M = 31 muestras = 0,65 ms: no distorsiona la forma de onda, y para estimar un periodo da igual el retardo.</p>
+
+<h2>3.3. Diezmado</h2>
+<p>Diezmar por D es quedarse con una de cada D muestras de la señal filtrada, y<sub>d</sub>[m] = (h ∗ x)[mD]. En frecuencia, el espectro diezmado es la suma de D copias ensanchadas:</p>
+<p class="eq">Y(e^jω)=1/D ∑_(k=0)^(D-1) X_f (e^(j(ω-2πk)/D))</p>
+<p>Las copias no se solapan sólo si X<sub>f</sub> es nula por encima de π/D, y eso es lo que garantiza el FIR anterior. Como sólo se conservan las muestras mD, no hace falta calcular la convolución completa. Se evalúan únicamente las N salidas útiles, que es lo mismo que haría la estructura polifase:</p>
+<p class="eq">y[m]=∑_(k=0)^(L-1) h[k] x[(L-1)+mD-k],    m=0,…,N-1</p>
+<p>El coste es N·L = 64 512 multiplicaciones por trama en lugar de las D·N·L del filtrado completo.</p>
+<p><b>¿Para qué diezmar?</b> La fundamental de las notas que nos interesan está por debajo de 2,6 kHz. El coste de YIN crece como N·τ<sub>máx</sub>, y a 12 kHz tanto N como τ<sub>máx</sub> son 4 veces menores que a 48 kHz para la misma duración. El cálculo es así 11,5 veces más barato (Tabla 5). El precio es menos resolución temporal: un periodo tiene menos muestras. Lo resuelve la interpolación (apartado 3.5) hasta aproximadamente 1 kHz, y por encima se pasa a D = 2 (apartado 4.2).</p>
+
+<h2>3.4. Estimación de f<sub>0</sub> con YIN</h2>
+<p>Si la señal tiene periodo P, la diferencia entre la señal y una copia retrasada τ muestras se anula cuando τ = P. YIN (de Cheveigné y Kawahara, 2002) mide esa diferencia sobre una ventana de W muestras:</p>
+<p class="eq">d(τ)=∑_(j=0)^(W-1) (x[j]-x[j+τ])^2</p>
+<p>Desarrollando el cuadrado, d(τ) = r<sub>0</sub>(0) + r<sub>τ</sub>(0) − 2r(τ), donde r(τ) es la autocorrelación a corto plazo: un mínimo de d(τ) equivale a un máximo de la autocorrelación, pero d(τ) no depende de la amplitud de la misma forma y se comporta mejor cuando la envolvente decae. d(τ) vale 0 en τ = 0 y es pequeña para τ pequeños en señales graves. Por eso se normaliza por su media acumulada:</p>
+<p class="eq">d^' (τ)=d(τ)/(1/τ ∑_(k=1)^τ d(k)),    d^' (0)=1</p>
+<p>d'(τ) empieza en 1, se mantiene alrededor de 1 y cae cerca de 0 en el periodo y en sus múltiplos (Figura 2, derecha). La regla de decisión es el <b>umbral absoluto</b>: se elige el <i>primer</i> τ del rango en que d'(τ) &lt; 0,15 y se baja hasta el mínimo local. Quedarse con el primero, y no con el mínimo global, evita los errores de octava hacia abajo (2P, 3P). Por otro lado, como d(τ) usa la forma de onda completa, y no el armónico más fuerte, no se equivoca de octava hacia arriba aunque la fundamental esté atenuada. La confianza de la estimación es 1 − d'(τ).</p>
+<p>El rango de búsqueda fija las notas posibles: τ ∈ [⌊f<sub>s</sub>'/f<sub>máx</sub>⌋, ⌈f<sub>s</sub>'/f<sub>mín</sub>⌉]. Con f<sub>mín</sub> = 60 Hz y f<sub>s</sub>' = 12 kHz, τ<sub>máx</sub> = 200. La trama debe contener la ventana más el retardo máximo, N ≥ W + τ<sub>máx</sub>. Con N = 1024 quedan W = 824 muestras, que son más de 4 periodos de la nota más grave.</p>
+
+<h2>3.5. Interpolación parabólica</h2>
+<p>El mínimo τ es un número entero de muestras. A 12 kHz, una muestra de error en el periodo equivale a</p>
+<p class="eq">Δc=1200 log_2⁡(τ/(τ-1))≈1731/τ  cents</p>
+<p>Son 16 cents para La2 (τ = 109) y 47 cents para Mi4 (τ = 36): inaceptable para un afinador. Se ajusta una parábola a los tres valores alrededor del mínimo y se toma su vértice:</p>
+<p class="eq">τ^*=τ+(d(τ-1)-d(τ+1))/(2(d(τ-1)-2d(τ)+d(τ+1)))</p>
+<p class="eq">f_0=(f_s^')/τ^*</p>
+<p>Interpolamos sobre d(τ), como en el artículo original, y no sobre d'(τ). La normalización de d' depende de τ y deforma la parábola. Con d' el error llegaba a 6,3 cents; con d baja a 1,4 cents (apartado 5.3).</p>
+
+<h2>3.6. Nota y desviación en cents</h2>
+<p>En la escala temperada cada semitono multiplica la frecuencia por 2<sup>1/12</sup>. Con la numeración MIDI (La4 = 69), la nota más cercana y la desviación son</p>
+<p class="eq">n=round(69+12 log_2⁡(f_0/440)),    f_ref=440⋅2^((n-69)/12),    c=1200 log_2⁡(f_0/f_ref)</p>
+<p>En el modo cuerda a cuerda, f<sub>ref</sub> no es la nota más cercana sino la cuerda al aire elegida, o la más cercana del instrumento. Por eso pueden aparecer desviaciones mayores de ±50 cents. El cent es una unidad logarítmica: el mismo error en cents corresponde a muchos menos hercios en una nota grave (1 c = 0,05 Hz en Mi2) que en una aguda (1 c = 1,36 Hz en Re7).</p>
+
+<h2>3.7. Estroboscopio, puerta y suavizado</h2>
+<p>Un afinador estroboscópico ilumina un disco con franjas a la frecuencia de la nota; si la nota coincide con la referencia, las franjas parecen quietas. Lo simulamos desplazando las franjas a (f<sub>0</sub> − f<sub>ref</sub>) franjas por segundo, que es la <b>frecuencia de batido</b> entre las dos señales: el sentido indica si la nota está alta o baja, y la velocidad cuánto. La puerta descarta las tramas sin tono (silencio o confianza baja). La mediana de las 5 últimas estimaciones elimina los valores aislados erróneos, sobre todo en el ataque de la nota, sin promediar con ellos.</p>
+
+<!-- ===================================================================== 4 -->
+<h1>4. Implementación</h1>
+<h2>4.1. Decisiones de diseño</h2>
+<p class="pie">Tabla 2. Parámetros y su justificación cuantitativa.</p>
+<table class="t">
+<tr><th>Parámetro</th><th>Valor</th><th>Justificación</th></tr>
+<tr><td>f<sub>s</sub></td><td>48 kHz (la del dispositivo)</td><td>La impone el navegador. Todo se calcula a partir de f<sub>s</sub>, así que también funciona a 44,1 kHz.</td></tr>
+<tr><td>Diezmado D</td><td>4 (graves) / 2 (agudos)</td><td>D = 4 cuesta 11,5 veces menos que no diezmar con el mismo error (Tabla 4). Por encima de 1 kHz el periodo a 12 kHz tiene menos de 12 muestras y el error crece hasta 11 c (Figura 5): ahí D = 2.</td></tr>
+<tr><td>FIR</td><td>L = 63, Hamming, f<sub>c</sub> = 4,25 kHz</td><td>Transición de unos 2,5 kHz entre 3 kHz (paso) y 6 kHz (Nyquist tras diezmar). Atenuación ≥ 55 dB donde se produciría aliasing. Coste: 63 productos por muestra de salida.</td></tr>
+<tr><td>Trama N</td><td>1024 a 12 kHz (85 ms)</td><td>Ha de caber W + τ<sub>máx</sub> con W de al menos 3–4 periodos de 60 Hz. Duplicarla (171 ms) no mejora el error (Tabla 4) y duplica la latencia.</td></tr>
+<tr><td>Salto entre estimaciones</td><td>2048 muestras (42,7 ms)</td><td>Es el bloque del ScriptProcessor. 23 estimaciones por segundo bastan para que la aguja se mueva con suavidad.</td></tr>
+<tr><td>Umbral de YIN</td><td>0,15</td><td>Valor recomendado por los autores (0,1–0,15). Con ruido, un umbral más bajo hace que no se encuentre el periodo.</td></tr>
+<tr><td>Rango</td><td>60–2600 Hz</td><td>De Si1 a Mi7: cubre la guitarra (Mi2 82 Hz), el ukelele, la voz y la flauta dulce soprano (hasta Re7 = 2349 Hz).</td></tr>
+<tr><td>Puerta y suavizado</td><td>rms &gt; 10<sup>−3</sup>, confianza ≥ 0,5, mediana de 5</td><td>Elimina los errores aislados del ataque. La mediana de 5 retrasa la respuesta unas 2 estimaciones (85 ms).</td></tr>
+</table>
+
+<h2>4.2. Modo automático</h2>
+<p>El modo por defecto analiza primero a 12 kHz, que es barato. Si la nota sale por encima de 1 kHz o la confianza es baja, repite el análisis a 24 kHz con N = 2048 (la misma duración, 85 ms) y usa ese resultado. Hubo que cuidar un detalle: en la etapa a 12 kHz el retardo mínimo no puede ser 8 muestras (1500 Hz). Si lo fuera, una nota de 1568 Hz (Sol6, periodo de 7,65 muestras) quedaría fuera del rango y YIN encontraría el doble del periodo, es decir, 784 Hz. Esa nota no pasaría el umbral de 1 kHz y se mostraría una octava por debajo. Por eso la primera etapa busca con τ ≥ 4 (hasta 3 kHz) aunque la estimación fina de las notas agudas la haga la segunda.</p>
+
+<h2>4.3. El bloque programado explícitamente</h2>
+<p>Todo el procesado está en <i>webapp/dsp.js</i>, sin llamadas a librerías: el diseño del FIR, el diezmado, YIN con normalización, umbral e interpolación, la conversión a nota y cents, y la FFT radix-2 del espectro. Por ejemplo, el diezmado evalúa directamente la ecuación del apartado 3.3:</p>
+<p class="codigo">function diezmar(x, h, D, N) {<br>
+&nbsp;&nbsp;const L = h.length, y = new Float64Array(N), off = x.length - ((N - 1) * D + L);<br>
+&nbsp;&nbsp;for (let m = 0; m &lt; N; m++) {<br>
+&nbsp;&nbsp;&nbsp;&nbsp;let acc = 0; const base = off + m * D + L - 1;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;for (let k = 0; k &lt; L; k++) acc += h[k] * x[base - k];&nbsp;&nbsp;// y[m] = Σ h[k]·x[(L−1)+mD−k]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;y[m] = acc;<br>
+&nbsp;&nbsp;}<br>
+&nbsp;&nbsp;return y;<br>
+}</p>
+<p>Los mismos bloques están escritos en MATLAB (<i>disenar_fir.m</i>, <i>diezmar.m</i>, <i>yin_f0.m</i>, <i>nota_cents.m</i>) para hacer las medidas y las figuras.</p>
+
+<h2>4.4. Validación frente a MATLAB</h2>
+<p>La validación (<i>matlab/validar_bloques.m</i>) se hace en dos niveles:</p>
+<ol>
+<li><b>Bloques propios de MATLAB frente a las funciones de la toolbox</b>, con la misma entrada:
+<ul>
+<li>disenar_fir frente a fir1(L−1, f<sub>c</sub>/(f<sub>s</sub>/2), hamming(L));</li>
+<li>diezmar frente a filter seguido de submuestreo;</li>
+<li>YIN frente a un tono de frecuencia conocida.</li>
+</ul></li>
+<li><b>JavaScript frente a MATLAB con las mismas muestras</b>. La web genera un vector de prueba determinista: 110 Hz + 220 Hz + una componente de 7 kHz que se replegaría si el filtro no la eliminase, más ruido. El ruido sale de un generador congruencial de Park-Miller, s ← 16807·s mod (2<sup>31</sup> − 1), programado igual en los dos lenguajes, así que las muestras son idénticas bit a bit. La web exporta los coeficientes, la salida del diezmador, d'(τ), τ* y f<sub>0</sub> (<i>validacion/js_resultados.json</i>), y MATLAB los compara con los suyos.</li>
+</ol>
+<p class="pie">Tabla 3. Resultados de la validación (máximo de la diferencia absoluta).</p>
+<table class="t">
+<tr><th>Comparación</th><th>Diferencia máxima</th></tr>
+<tr><td>disenar_fir frente a fir1 (Hamming)</td><td>5,6·10<sup>−17</sup></td></tr>
+<tr><td>diezmar frente a filter + submuestreo</td><td>1,1·10<sup>−15</sup></td></tr>
+<tr><td>Coeficientes FIR: JavaScript frente a MATLAB</td><td>8,7·10<sup>−19</sup></td></tr>
+<tr><td>Salida del diezmador: JavaScript frente a MATLAB</td><td>4,4·10<sup>−16</sup></td></tr>
+<tr><td>d'(τ) de YIN: JavaScript frente a MATLAB</td><td>2,9·10<sup>−15</sup></td></tr>
+<tr><td>τ* y f<sub>0</sub>: JavaScript frente a MATLAB</td><td>idénticos (109,0919212196 muestras; 109,9989794464 Hz)</td></tr>
+<tr><td>f<sub>0</sub> estimada frente a la real (110 Hz)</td><td>−0,016 cents</td></tr>
+</table>
+<p>Las diferencias son del orden de la precisión de la coma flotante de doble precisión (2,2·10<sup>−16</sup>): las dos implementaciones calculan lo mismo. La respuesta del filtro a 7 kHz es de −59 dB, así que la componente que se replegaría queda eliminada. Cualquiera puede repetir la validación: el botón «Calcular vector de prueba» de la web produce el JSON que lee MATLAB.</p>
+
+<!-- ===================================================================== 5 -->
+<h1>5. Medidas y resultados</h1>
+<h2>5.1. Metodología</h2>
+<p>Para comparar configuraciones con muchas repeticiones y con la frecuencia verdadera conocida usamos señales sintéticas realistas:</p>
+<ul>
+<li><b>Guitarra</b> (<i>senal_guitarra.m</i>): síntesis aditiva con amplitudes según el punto de pulsación (β = 0,18), decaimiento más rápido en los armónicos altos, ataque de 5 ms e inarmonicidad B = 10<sup>−4</sup>. Se le aplica el micrófono del móvil, modelado como un paso alto Butterworth de 2.º orden a 150 Hz, y ruido blanco con la SNR indicada.</li>
+<li><b>Flauta dulce</b> (<i>senal_flauta.m</i>): fundamental fuerte con armónicos de amplitud 0,3, 0,12 y 0,05, ataque de 40 ms y ruido de soplido.</li>
+</ul>
+<p>Cada nota se desafina al azar entre −50 y +50 cents y se analiza la trama que acaba a los 350 ms. El error es c = 1200·log<sub>2</sub>(f<sub>0,est</sub>/f<sub>0,real</sub>). Llamamos <b>error grueso</b> a uno de más de 50 cents (octava o nota equivocada); los estadísticos de precisión se calculan sin ellos. Los tiempos de proceso de JavaScript se midieron en el navegador de un PC (Chrome) con <i>performance.now()</i>.</p>
+
+<h2>5.2. Comparación de configuraciones con la guitarra</h2>
+<p class="pie">Tabla 4. Seis cuerdas × 20 pulsaciones, desafinación aleatoria de ±50 c, micrófono de móvil, SNR = 20 dB.</p>
+<table class="t">
+<tr><th>Configuración</th><th>|error| mediano</th><th>Errores gruesos</th><th>Multiplicaciones por trama</th><th>Tiempo por trama (JS)</th></tr>
+<tr><td>C1: YIN ×4, N = 1024 (85 ms) — <b>app</b></td><td>1,9 c</td><td>0 %</td><td>229 312</td><td>0,25 ms</td></tr>
+<tr><td>C2: YIN ×4, N = 2048 (171 ms)</td><td>2,5 c</td><td>0 %</td><td>498 624</td><td>0,47 ms</td></tr>
+<tr><td>C3: YIN sin diezmar, N = 4096 (85 ms)</td><td>2,0 c</td><td>0 %</td><td>2 636 800</td><td>1,93 ms</td></tr>
+<tr><td>C4: pico de la FFT (Hann, 4096) con interpolación</td><td>0,9 c*</td><td>40 %</td><td>≈ 24 600 complejas (FFT)</td><td>—</td></tr>
+</table>
+<p class="nota">* Sólo cuando acierta la octava. Falla en el 100 % de los Mi2 y La2 y en el 40 % de los Re3.</p>
+<p>Se sacan tres conclusiones:</p>
+<ol>
+<li><b>El pico de la FFT no sirve</b> como detector de nota con el micrófono del móvil. Cuando acierta es muy preciso, pero en las cuerdas graves el segundo armónico es más fuerte que la fundamental atenuada, y da la octava de arriba. YIN no tiene errores gruesos con 20 dB de SNR.</li>
+<li><b>Diezmar por 4 no empeora la precisión</b> (1,9 c frente a 2,0 c) y reduce el cálculo 11,5 veces: N y τ<sub>máx</sub> se dividen por 4 y el coste de YIN va con su producto. El coste del FIR (64 512 productos) es pequeño comparado con lo que ahorra.</li>
+<li><b>Una trama más larga no mejora el resultado</b>. El error que queda, unos 2 cents, no es ruido sino un sesgo: la inarmonicidad hace que el periodo «medio» sea algo más corto que 1/f<sub>0</sub>. En una trama más larga además pesan más los parciales agudos del ataque. Con B = 0 el error mediano baja a 0,03 c. Lo que sí hace la trama de 171 ms es duplicar la latencia.</li>
+</ol>
+
+<h2>5.3. Efecto de la interpolación</h2>
+{{FIG:fig_interpolacion.png|13.5|Figura 3. Error de YIN a 12 kHz para tonos de 60 a 1000 Hz, sin interpolación y con interpolación parabólica sobre d(τ).}}
+<p>Sin interpolar, el error sigue la cuantificación de τ: crece con la frecuencia y llega a 65 cents a 1 kHz. Con la parábola sobre d(τ) se queda por debajo de 1,4 cents en todo el rango. Esta mejora de 50 veces es la que permite diezmar. Interpolando sobre d'(τ) el error máximo era de 6,3 cents.</p>
+
+<h2>5.4. Robustez frente al ruido</h2>
+{{FIG:fig_errores_snr.png|13.5|Figura 4. Porcentaje de errores gruesos (&gt; 50 cents) frente a la SNR, 6 cuerdas × 8 pulsaciones por punto.}}
+<p>Con 5 dB o más de SNR, YIN a 12 kHz no comete ningún error grueso. Hasta 0 dB lo mejor es la trama larga (C2), porque promedia más ruido. Sin diezmar (C3) se necesitan 10 dB: el FIR del diezmador también elimina el ruido por encima de 4,25 kHz, que es el 82 % de la banda, y eso es una ganancia de SNR de unos 7 dB. El pico de la FFT se queda en el 40 % de errores sea cual sea la SNR, porque su problema no es el ruido sino la octava.</p>
+
+<h2>5.5. Rango agudo: flauta dulce</h2>
+<p class="pie">Tabla 5. Flauta dulce sintética (Do5, La5, Do6, Sol6, Re7) × 20 notas, ±50 c, SNR = 20 dB. Todas las tramas duran 85 ms.</p>
+<table class="t">
+<tr><th>Configuración</th><th>|error| mediano</th><th>|error| máximo</th><th>Errores gruesos</th><th>Multiplicaciones por trama</th></tr>
+<tr><td>F1: YIN ×4, f<sub>máx</sub> = 1500 Hz</td><td>1,1 c</td><td>4,5 c</td><td>20 % (todos los Re7)</td><td>229 312</td></tr>
+<tr><td>F2: YIN ×4, f<sub>máx</sub> = 2600 Hz</td><td>1,3 c</td><td>8,4 c</td><td>0 %</td><td>229 312</td></tr>
+<tr><td>F3: YIN ×2, N = 2048 — <b>modo flauta</b></td><td>0,2 c</td><td>1,1 c</td><td>0 %</td><td>788 224</td></tr>
+<tr><td>F4: YIN sin diezmar, N = 4096</td><td>0,2 c</td><td>1,0 c</td><td>0 %</td><td>2 636 800</td></tr>
+<tr><td>F5: automático (F2 y, si f<sub>0</sub> &gt; 1 kHz, F3) — <b>app</b></td><td>0,3 c</td><td>1,3 c</td><td>0 %</td><td>229 312 + 788 224</td></tr>
+</table>
+{{FIG:fig_rango_flauta.png|13.5|Figura 5. Error de YIN con interpolación frente a f<sub>0</sub> de 250 a 2600 Hz para cada frecuencia de muestreo tras el diezmado (tonos de flauta, SNR = 40 dB).}}
+<p>A 12 kHz, una nota de 2,35 kHz tiene un periodo de sólo 5,1 muestras. Por un lado, queda fuera del rango del modo graves (F1 falla en todos los Re7). Por otro, aunque se amplíe el rango (F2), la parábola ya no describe bien d(τ) alrededor del mínimo, porque d(τ) se ve con muy pocas muestras por periodo. El error depende de la parte fraccionaria de τ: se anula cuando el periodo es un número entero de muestras, por eso la curva de la Figura 5 oscila, y su envolvente crece con la frecuencia hasta 11 c. Con D = 2 hay el doble de muestras por periodo y el error se queda por debajo de 1,4 c hasta 2,6 kHz, al triple de coste que D = 4 pero 3,3 veces más barato que no diezmar. El modo automático da la precisión de ×2 en los agudos y el coste de ×4 en los graves.</p>
+
+<h2>5.6. Coste y latencia</h2>
+<p>En el PC de pruebas la cadena completa tarda 0,25 ms por trama en el modo graves y unos 0,6 ms con la segunda etapa. Hay una estimación cada 42,7 ms, así que el procesador está ocupado menos del 2 % del tiempo. En un móvil de gama media el tiempo es 3–5 veces mayor y sigue sobrando margen.</p>
+<p>La latencia se debe a la forma de procesar, no al cálculo:</p>
+<ul>
+<li>el bloque del navegador, 42,7 ms;</li>
+<li>la mitad de la trama, porque la estimación representa el centro de la ventana: 43 ms;</li>
+<li>la mediana de 5, unos 85 ms.</li>
+</ul>
+<p>En total son unos 170 ms desde que cambia la nota hasta que la aguja lo refleja. Para afinar es suficiente; para seguir una melodía rápida habría que acortar la trama y quitar la mediana.</p>
+
+<h2>5.7. Pruebas con el micrófono real</h2>
+<p>Las pruebas reales se hacen con la sección «Medidas reales» de la aplicación. El sonido lo da el generador de tonos de la propia web, abierto en otro dispositivo, que proporciona una referencia de frecuencia exacta, o una flauta dulce. Cada medida dura 5 s (unas 115 estimaciones) y se exporta a CSV.</p>
+<p class="pie">Tabla 6. Medidas con el micrófono del móvil (generador en un PC a 0,5–1 m).</p>
+<table class="t">
+<tr><th>Fuente</th><th>f<sub>ref</sub> (Hz)</th><th>Tramas válidas</th><th>Errores gruesos</th><th>Error medio (c)</th><th>Desv. típica (c)</th><th>|error| máx. (c)</th></tr>
+<tr><td>Generador, La2 (triángulo)</td><td>110,000</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td></tr>
+<tr><td>Generador, La4 (seno)</td><td>440,000</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td></tr>
+<tr><td>Generador, La4 +20 c</td><td>445,112</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td></tr>
+<tr><td>Generador, La6 (seno)</td><td>1760,000</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td></tr>
+<tr><td>Flauta dulce, La5</td><td>nota más cercana</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td></tr>
+<tr><td>Flauta dulce, Do6</td><td>nota más cercana</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td><td class="pend">…</td></tr>
+</table>
+<p class="pend">[PENDIENTE: rellenar con los datos de la tabla «Medidas reales» de la app y comentar los resultados: comparar con la simulación y decir si la desviación típica es mayor que en la simulación por el ruido de la sala o por la reverberación. Con la flauta, el error frente a la nota más cercana incluye lo desafinado que esté el instrumento o quien sopla: compararlo con una app de afinador comercial.]</p>
+
+<!-- ===================================================================== 6 -->
+<h1>6. Uso de la inteligencia artificial</h1>
+<h2>6.1. Herramientas</h2>
+<table class="t">
+<tr><th>Herramienta</th><th>Para qué se usó</th></tr>
+<tr><td>Claude (Anthropic, modelo Claude Opus) en la aplicación Claude Code, como agente con acceso a la carpeta del proyecto</td><td>Leer el enunciado y los apuntes, proponer la arquitectura y los parámetros, escribir el código JavaScript y MATLAB, ejecutar MATLAB para medir, generar las figuras, el diagrama de bloques, las diapositivas y el borrador de esta memoria</td></tr>
+<tr><td>MATLAB R2026a</td><td>Comprobación independiente: funciones de la toolbox (fir1, filter, butter) como referencia, medidas y figuras</td></tr>
+<tr><td>Navegador (Chrome) y el móvil</td><td>Probar la aplicación, medir tiempos de proceso y hacer las pruebas reales</td></tr>
+</table>
+
+<h2>6.2. Prompts relevantes y cómo se refinaron</h2><p>Los cuatro primeros son nuestras peticiones a la IA, citadas de forma resumida.</p>
+<ol>
+<li><i>«Tenemos que hacer este proyecto entre Sergio y yo. […] Dame lo que tenga que entregarle al profesor»</i>, con el enunciado y los apuntes en una carpeta. La IA propuso primero el tema A9 (módem acústico) y lo empezó a desarrollar.</li>
+<li><i>«Sergio entregó la propuesta y escogió el A1, cámbialo por ese y dame el avance para entregar»</i>. Hubo que reconducir el trabajo: el tema lo habíamos decidido nosotros. A partir de aquí se diseñó el afinador (FIR + diezmado + YIN) y el material del punto de control.</li>
+<li><i>«No tenemos guitarra, como mucho flautas»</i>. Este dato cambió el diseño. La IA midió qué pasaba con el rango de la flauta (hasta 2,3 kHz), vio que con ×4 había errores y propuso el modo ×2.</li>
+<li><i>«Monta y deja terminada la app […] hay que exponerla entendiendo cómo funciona todo»</i>. Con este prompt se hicieron las ampliaciones (cuerda a cuerda, estroboscopio, modo automático), el generador y las medidas reales, esta memoria y la guía para preparar la exposición.</li>
+<li>Entre una petición y otra, la IA propuso por su cuenta los experimentos que justifican cada decisión: barridos de frecuencia, repetir la medida con B = 0 y comparar configuraciones. Nosotros revisamos que cada cifra del texto coincidiera con la salida de MATLAB.</li></ol><p class="pend">[PENDIENTE: añadir aquí 2 o 3 preguntas que hagáis a la IA para entender el código al preparar la exposición (por ejemplo, «explícame línea a línea la función yin de dsp.js») y qué aprendisteis con ellas.]</p>
+
+<h2>6.3. Errores e imprecisiones detectados y cómo se corrigieron</h2>
+<table class="t">
+<tr><th>Problema</th><th>Cómo se detectó</th><th>Corrección</th></tr>
+<tr><td>La primera versión interpolaba la parábola sobre d'(τ): error de hasta 6,3 c a 1 kHz</td><td>Barrido de tonos puros de 60 a 1000 Hz (Figura 3)</td><td>Interpolar sobre d(τ), como dice el artículo de YIN: el error máximo baja a 1,4 c</td></tr>
+<tr><td>El rango 60–1500 Hz estaba pensado sólo para guitarra; la flauta fallaba en el 20 % de las notas y llegaba a 4 c de error</td><td>Al decirle que sólo teníamos flautas, midiendo de 250 a 2600 Hz</td><td>Modo ×2 (24 kHz) y modo automático</td></tr>
+<tr><td>El primer modo automático habría dado Sol6 una octava por debajo (784 Hz no supera el umbral de 1 kHz)</td><td>Razonando el caso límite antes de implementarlo y comprobándolo en el banco de pruebas</td><td>Primera etapa con τ ≥ 4 (hasta 3 kHz). Resultado: 0 % de errores con guitarra y flauta</td></tr>
+<tr><td>Un texto de una figura afirmaba que el sesgo por inarmonicidad era de «+2,5 c», pero la medida daba otra cifra</td><td>Al revisar las figuras contra la salida numérica</td><td>Se reescribió para que cada cifra del texto salga de una medida (+16,6 c medidos con +15 c reales)</td></tr>
+<tr><td>El título de la Figura 5 daba como «error máximo» 1200 c, porque incluía un error de octava</td><td>Revisando la figura</td><td>Se separan el error fino y el número de errores gruesos</td></tr>
+<tr><td>Generadores aleatorios distintos en JavaScript y MATLAB: la validación no comparaba las mismas muestras</td><td>Al diseñar la validación</td><td>Generador de Park-Miller idéntico en los dos lenguajes</td></tr>
+<tr><td>Errores de programación en MATLAB (función anidada en un script, fprintf con celdas, figuras con tema oscuro)</td><td>Al ejecutar los scripts</td><td>Corregidos uno a uno al ejecutar</td></tr>
+</table>
+
+<h2>6.4. Cómo se verificó cada parte crítica</h2>
+<ul>
+<li><b>FIR y diezmado</b>: igualdad con fir1 y filter de MATLAB (≤ 10<sup>−15</sup>) y respuesta en frecuencia (−59 dB a 7 kHz).</li>
+<li><b>YIN e interpolación</b>: tonos de frecuencia exacta en todo el rango (Figuras 3 y 5) y comparación muestra a muestra de d'(τ), τ* y f<sub>0</sub> entre JavaScript y MATLAB.</li>
+<li><b>Cadena completa</b>: banco de pruebas con señales sintéticas de frecuencia conocida (Tablas 4 y 5) y medidas reales con el generador de tonos (Tabla 6).</li>
+<li><b>Teoría</b>: cada explicación de este documento se contrastó con los apuntes (muestreo, diezmado, diseño de FIR por ventanas, autocorrelación) y con el artículo de YIN.</li>
+</ul>
+
+<h2>6.5. Valoración crítica</h2>
+<p><b>Lo que la IA resolvió bien.</b> Resolvió con rapidez y sin errores lo que es «oficio»: la Web Audio API, la interfaz, los scripts de MATLAB, las figuras con ejes y unidades y la generación de documentos. Planteó una arquitectura razonable desde el principio (diezmar y usar YIN en vez del pico de la FFT) y justificó los parámetros con números. También fue útil para diseñar experimentos que separaran causas, por ejemplo repetir la medida con B = 0 para demostrar que el error de 2 c se debe a la inarmonicidad.</p>
+<p><b>Dónde falló.</b> Los fallos no fueron de programación sino de supuestos y de detalle numérico:</p>
+<ul>
+<li>dio por hecho que el instrumento era una guitarra;</li>
+<li>eligió una interpolación sesgada;</li>
+<li>escribió en un texto una cifra que no había medido;</li>
+<li>propuso un modo automático que fallaba en un caso límite.</li>
+</ul>
+<p>Todos se detectaron midiendo, no leyendo el código, y eso confirma que no basta con que el código «funcione»: hay que comprobarlo contra una referencia independiente.</p>
+<p><b>Lo que decidimos nosotros.</b> El tema; el instrumento con el que se iba a probar, y con él el rango de frecuencias; el alcance final de la aplicación; y cómo hacer las pruebas reales. Lo más importante fue entender cada bloque hasta poder explicarlo sin el código delante, porque, como dice el enunciado, una parte que no se sabe explicar no cuenta como hecha.</p>
+
+<!-- ===================================================================== 7 -->
+<h1>7. Conclusiones, limitaciones y mejoras</h1>
+<p>El afinador cumple el mínimo exigible y lo amplía con la afinación cuerda a cuerda, el estroboscopio, el modo automático para notas agudas y una herramienta de medida. Las medidas muestran que:</p>
+<ul>
+<li>YIN resuelve el problema de las octavas que tiene el pico de la FFT con el micrófono del móvil (0 % frente a 40 % de errores gruesos);</li>
+<li>diezmar por 4 reduce el cálculo 11,5 veces sin perder precisión, siempre que se interpole sobre d(τ);</li>
+<li>en las notas agudas hay que diezmar menos (×2), porque el periodo se queda en muy pocas muestras.</li>
+</ul>
+<p>El error en simulación es de 2 cents en la guitarra, casi todo debido a la inarmonicidad de la cuerda, y de 0,3 cents en la flauta.</p>
+<p><b>Limitaciones:</b></p>
+<ul>
+<li>sólo detecta una nota a la vez (no sirve para acordes);</li>
+<li>la inarmonicidad añade un sesgo de +1,5 a +2,5 c en cuerdas metálicas;</li>
+<li>la latencia es de unos 170 ms;</li>
+<li>el ScriptProcessorNode está obsoleto, aunque todos los navegadores lo siguen admitiendo;</li>
+<li>en salas con mucha reverberación la cola de la nota anterior puede confundir el ataque de la siguiente.</li>
+</ul>
+<p><b>Mejoras posibles:</b></p>
+<ul>
+<li>estimar B a partir de los parciales y compensar la inarmonicidad (es la ampliación para piano del catálogo);</li>
+<li>calcular d(τ) con la FFT, en O(N log N);</li>
+<li>pasar el procesado a un AudioWorklet para reducir la latencia;</li>
+<li>añadir un modo de seguimiento continuo, sin mediana, para cantar.</li>
+</ul>
+
+<!-- ===================================================================== 8 -->
+<h1>8. Reparto de tareas y referencias</h1>
+<h2>8.1. Reparto de tareas</h2>
+<table class="t">
+<tr><th>Tarea</th><th>Mario Guirao</th><th>Sergio Medina</th></tr>
+<tr><td>Elección del tema y ficha de propuesta</td><td></td><td>✔</td></tr>
+<tr><td>Adquisición (Web Audio), FIR antialiasing y diezmado</td><td>✔</td><td></td></tr>
+<tr><td>YIN, interpolación, nota y cents</td><td></td><td>✔</td></tr>
+<tr><td>Validación frente a MATLAB</td><td>✔</td><td></td></tr>
+<tr><td>Medidas y comparación de configuraciones</td><td></td><td>✔</td></tr>
+<tr><td>Interfaz, cuerda a cuerda, estroboscopio, generador y medidas reales</td><td>✔</td><td>✔</td></tr>
+<tr><td>Pruebas con flauta y generador, vídeo</td><td>✔</td><td>✔</td></tr>
+<tr><td>Memoria, diapositivas y preguntas tipo test</td><td>✔</td><td>✔</td></tr>
+</table>
+
+<h2>8.2. Referencias</h2>
+<p class="ref">[1] A. de Cheveigné y H. Kawahara, «YIN, a fundamental frequency estimator for speech and music», <i>Journal of the Acoustical Society of America</i>, vol. 111, n.º 4, pp. 1917–1930, 2002.</p>
+<p class="ref">[2] A. V. Oppenheim, R. W. Schafer y J. R. Buck, <i>Tratamiento de señales en tiempo discreto</i>, 2.ª ed. Prentice Hall, 2000. Capítulos 4 (muestreo y cambio de la frecuencia de muestreo) y 7 (diseño de filtros FIR por ventanas).</p>
+<p class="ref">[3] J. G. Proakis y D. G. Manolakis, <i>Tratamiento digital de señales</i>, 4.ª ed. Pearson Prentice Hall, 2007. Capítulo 11 (diezmado e interpolación, estructuras polifase).</p>
+<p class="ref">[4] N. H. Fletcher y T. D. Rossing, <i>The Physics of Musical Instruments</i>, 2.ª ed. Springer, 1998. Inarmonicidad de cuerdas rígidas.</p>
+<p class="ref">[5] P. McLeod y G. Wyvill, «A smarter way to find pitch», <i>Proc. International Computer Music Conference</i>, 2005.</p>
+<p class="ref">[6] W3C, <i>Web Audio API</i>, Recommendation, 2021. https://www.w3.org/TR/webaudio/</p>
+<p class="ref">[7] R. Berenguer Vidal, apuntes y enunciado del trabajo de Tratamiento Digital de Señal Aplicado, curso 2026-27.</p>
+
+<p class="salto">&nbsp;</p>
+<!-- ===================================================================== A -->
+<h1>Anexo. Preguntas tipo test</h1>
+<p>Cada pregunta tiene una única respuesta correcta. Las soluciones, con su justificación, están al final.</p>
+<p class="preg"><b>1.</b> El afinador diezma por D = 4 una señal muestreada a 48 kHz. ¿Qué frecuencia de corte debe tener, como máximo, el filtro antialiasing previo?</p>
+<p class="op">a) 24 kHz &nbsp;&nbsp; b) 12 kHz &nbsp;&nbsp; c) 6 kHz &nbsp;&nbsp; d) 2,6 kHz</p>
+<p class="preg"><b>2.</b> ¿Por qué el método del pico de la FFT comete errores de octava en Mi2 y La2 con el micrófono del móvil?</p>
+<p class="op">a) Porque la resolución de la FFT de 4096 puntos es de 11,7 Hz<br>b) Porque el micrófono atenúa la fundamental y el segundo armónico es el pico más alto<br>c) Porque la ventana de Hann ensancha el lóbulo principal<br>d) Porque hay aliasing de los armónicos altos</p>
+<p class="preg"><b>3.</b> En YIN, ¿por qué se elige el <i>primer</i> τ en que d'(τ) baja del umbral y no el mínimo global de d'(τ)?</p>
+<p class="op">a) Para reducir el cálculo<br>b) Porque d'(τ) también es casi nula en 2P, 3P…, y el mínimo global podría dar una octava por debajo<br>c) Porque el mínimo global siempre está en τ = 0<br>d) Para que la interpolación sea exacta</p>
+<p class="preg"><b>4.</b> A f<sub>s</sub>' = 12 kHz, la nota Mi4 (329,6 Hz) tiene un periodo de unas 36 muestras. Sin interpolación, ¿cuánto vale aproximadamente el error de una muestra en el periodo?</p>
+<p class="op">a) 0,5 cents &nbsp;&nbsp; b) 5 cents &nbsp;&nbsp; c) 48 cents &nbsp;&nbsp; d) 100 cents</p>
+<p class="preg"><b>5.</b> ¿Cuál es la desviación en cents de una nota de 445 Hz respecto a La4 = 440 Hz?</p>
+<p class="op">a) +5 c &nbsp;&nbsp; b) +11,4 c &nbsp;&nbsp; c) +19,6 c &nbsp;&nbsp; d) +1,1 c</p>
+<p class="preg"><b>6.</b> El diezmador calcula y[m] = Σ<sub>k</sub> h[k]·x[(L−1) + mD − k] sólo para las N muestras que se conservan. Con N = 1024, L = 63 y D = 4, ¿cuántas multiplicaciones cuesta el filtrado de una trama?</p>
+<p class="op">a) 64 512 &nbsp;&nbsp; b) 258 048 &nbsp;&nbsp; c) 4 155 &nbsp;&nbsp; d) 1 024</p>
+<p class="preg"><b>7.</b> ¿Por qué con la flauta dulce se usa D = 2 en lugar de D = 4 para las notas por encima de 1 kHz?</p>
+<p class="op">a) Porque la flauta tiene armónicos por encima de 6 kHz que producen aliasing<br>b) Porque a 12 kHz el periodo de las notas agudas tiene muy pocas muestras y la interpolación parabólica pierde precisión<br>c) Porque el umbral de YIN depende de la frecuencia de muestreo<br>d) Porque con D = 4 la trama sería demasiado corta para contener un periodo</p>
+<p class="preg"><b>8.</b> ¿Qué ventaja tiene interpolar la parábola sobre d(τ) en lugar de sobre d'(τ)?</p>
+<p class="op">a) Es más rápido<br>b) d'(τ) incluye una normalización que depende de τ y deforma el mínimo, lo que sesga la estimación<br>c) d(τ) siempre es positiva<br>d) Ninguna: dan el mismo resultado</p>
+<p class="preg"><b>9.</b> Con la trama de 171 ms (N = 2048 a 12 kHz) el error mediano con la guitarra sintética es mayor que con la de 85 ms. ¿Cuál es la explicación?</p>
+<p class="op">a) Hay más ruido en la trama larga<br>b) El error dominante es un sesgo por la inarmonicidad de la cuerda, y una trama más larga no lo reduce<br>c) La interpolación sólo funciona con N = 1024<br>d) El FIR no está diseñado para N = 2048</p>
+<p class="preg"><b>10.</b> En el estroboscopio de la aplicación, ¿a qué velocidad se desplazan las franjas?</p>
+<p class="op">a) A f<sub>0</sub> franjas por segundo<br>b) A la frecuencia de batido f<sub>0</sub> − f<sub>ref</sub> franjas por segundo<br>c) A la desviación en cents por segundo<br>d) A f<sub>s</sub>/N franjas por segundo</p>
+<p class="preg"><b>11.</b> ¿Por qué la aplicación desactiva el control automático de ganancia, la supresión de ruido y la cancelación de eco del navegador?</p>
+<p class="op">a) Para ahorrar batería<br>b) Porque están pensados para voz en llamadas y pueden atenuar o distorsionar un tono sostenido<br>c) Porque impiden usar 48 kHz<br>d) Porque sólo funcionan en iOS</p>
+<p class="preg"><b>12.</b> ¿Cómo se comprobó que el YIN programado en JavaScript calcula lo mismo que el de MATLAB?</p>
+<p class="op">a) Comparando la nota que muestran ambos con una guitarra real<br>b) Generando el mismo vector de prueba con un generador congruencial idéntico en los dos lenguajes y comparando h, y[m], d'(τ), τ* y f<sub>0</sub><br>c) Llamando a la función pitch() de MATLAB<br>d) Comparando los tiempos de ejecución</p>
+
+<p class="salto">&nbsp;</p>
+<h2>Soluciones</h2>
+<table class="t">
+<tr><th>Pregunta</th><th>Respuesta</th><th>Justificación</th></tr>
+<tr><td>1</td><td>c</td><td>Tras diezmar, f<sub>s</sub>' = 12 kHz y la nueva frecuencia de Nyquist es 6 kHz: todo lo que quede por encima se repliega. La app usa f<sub>c</sub> = 4,25 kHz para que la transición termine antes de 6 kHz.</td></tr>
+<tr><td>2</td><td>b</td><td>El micrófono del móvil es un paso alto en torno a 150 Hz. La fundamental de 82 o 110 Hz queda por debajo del segundo armónico, y el pico más alto está una octava por encima.</td></tr>
+<tr><td>3</td><td>b</td><td>En los múltiplos del periodo la señal también se parece a sí misma; por el ruido, cualquiera de ellos puede ser el mínimo global.</td></tr>
+<tr><td>4</td><td>c</td><td>1200·log<sub>2</sub>(36/35) ≈ 1731/36 ≈ 48 cents. Por eso hay que interpolar.</td></tr>
+<tr><td>5</td><td>c</td><td>1200·log<sub>2</sub>(445/440) = 19,6 cents.</td></tr>
+<tr><td>6</td><td>a</td><td>N·L = 1024 · 63 = 64 512. Calcular todas las salidas a 48 kHz y luego tirar 3 de cada 4 costaría 4 veces más.</td></tr>
+<tr><td>7</td><td>b</td><td>A 12 kHz una nota de 2,35 kHz tiene un periodo de 5,1 muestras. d(τ) ya no es parabólica alrededor del mínimo y el error llega a 11 c; a 24 kHz se queda por debajo de 1,4 c.</td></tr>
+<tr><td>8</td><td>b</td><td>d' divide por la media acumulada, que varía con τ. El error máximo pasa de 6,3 c (sobre d') a 1,4 c (sobre d).</td></tr>
+<tr><td>9</td><td>b</td><td>Con B = 0 el error baja a 0,03 c. El sesgo no es ruido, así que no se promedia: la trama larga sólo añade latencia.</td></tr>
+<tr><td>10</td><td>b</td><td>Como en un estroboscopio real: si la nota y la referencia coinciden, el batido es nulo y las franjas se paran.</td></tr>
+<tr><td>11</td><td>b</td><td>El AGC cambia la ganancia durante la nota y la supresión de ruido trata un tono sostenido como ruido estacionario y lo atenúa.</td></tr>
+<tr><td>12</td><td>b</td><td>Las diferencias máximas son de 10<sup>−15</sup> o menores, del orden de la precisión de la coma flotante.</td></tr>
+</table>
+
+</body></html>

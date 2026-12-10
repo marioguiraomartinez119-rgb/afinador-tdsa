@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1c2b22">
+<title>Afinador — TDSA 2026-27</title>
+<style>
+  :root { --bg:#f5f6f8; --panel:#fff; --ink:#1b1f24; --mut:#5d6672; --line:#dde1e6; --acc:#1f5fbf;
+          --ok:#1d7f46; --warn:#c27a00; --bad:#b3261e; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:12px 18px; background:#1c2b22; color:#fff; }
+  header h1 { margin:0; font-size:19px; }
+  header p { margin:2px 0 0; color:#b8c9bd; font-size:13px; }
+  main { max-width:900px; margin:0 auto; padding:14px; display:grid; gap:14px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  h2 { margin:0 0 10px; font-size:16px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  label { color:var(--mut); font-size:13px; }
+  select, input { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:7px; background:#fff; max-width:100%; }
+  button { font:inherit; padding:8px 16px; border-radius:7px; border:1px solid var(--acc); background:var(--acc); color:#fff; cursor:pointer; }
+  button.sec { background:#fff; color:var(--acc); }
+  button.on { background:var(--bad); border-color:var(--bad); color:#fff; }
+  .kv { font-family:var(--mono); font-size:13px; color:var(--mut); }
+  #tuner { text-align:center; padding:8px 0 4px; }
+  #nota { font-size:72px; font-weight:700; line-height:1; letter-spacing:1px; }
+  #notaEn { font-size:18px; color:var(--mut); }
+  #cents { font-family:var(--mono); font-size:26px; margin-top:6px; }
+  #consejo { font-size:17px; font-weight:600; min-height:24px; }
+  #hz { font-family:var(--mono); color:var(--mut); }
+  #gauge { width:100%; max-width:560px; height:120px; display:block; margin:6px auto 0; }
+  #strobe { width:100%; max-width:560px; height:44px; display:block; margin:8px auto 0; border-radius:7px; }
+  .cuerdas { display:flex; gap:6px; justify-content:center; margin-top:8px; flex-wrap:wrap; }
+  .cuerdas span { font-family:var(--mono); font-size:13px; padding:4px 9px; border:1px solid var(--line); border-radius:14px; color:var(--mut); }
+  .cuerdas span.on { border-color:var(--ok); color:var(--ok); font-weight:700; }
+  canvas.oscuro { width:100%; height:150px; background:#0d1117; border-radius:7px; display:block; }
+  canvas#dpc { width:100%; height:190px; background:#fff; border:1px solid var(--line); border-radius:7px; display:block; }
+  table { border-collapse:collapse; font-family:var(--mono); font-size:12.5px; margin-top:8px; }
+  th, td { border:1px solid var(--line); padding:4px 7px; text-align:right; }
+  th { background:#f0f2f5; }
+  .tabla { overflow-x:auto; }
+  pre { font-family:var(--mono); font-size:12px; background:#f3f4f6; padding:10px; border-radius:7px; overflow:auto; max-height:260px; }
+  .nota { font-size:12.5px; color:var(--mut); margin:8px 0 0; }
+  details summary { cursor:pointer; font-weight:600; }
+  .cadena { font-family:var(--mono); font-size:12.5px; line-height:1.7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Afinador de instrumentos</h1>
+  <p>Micrófono → FIR antialiasing → diezmado ×4 / ×2 → YIN → nota y desviación en cents · TDSA 2026-27 · M. Guirao Martínez y S. A. Medina Campillo</p>
+</header>
+<main>
+
+<!-- ============================================================ AFINADOR -->
+<section>
+  <div class="row">
+    <button id="btnMic">Activar micrófono</button>
+    <label>Instrumento <select id="selInstr">
+      <option value="cromatico" selected>Cromático (flauta, voz…)</option>
+      <option value="guitarra">Guitarra</option>
+      <option value="ukelele">Ukelele</option></select></label>
+    <label id="lblObj" hidden>Cuerda <select id="selObj"></select></label>
+  </div>
+  <div id="tuner">
+    <div id="nota">—</div>
+    <div id="notaEn">&nbsp;</div>
+    <canvas id="gauge" width="560" height="120" aria-label="Indicador de desviación en cents"></canvas>
+    <div id="cents">&nbsp;</div>
+    <div id="consejo">&nbsp;</div>
+    <div id="hz">&nbsp;</div>
+    <canvas id="strobe" width="560" height="44" aria-label="Estroboscopio"></canvas>
+    <div class="cuerdas" id="cuerdas"></div>
+  </div>
+  <p class="kv" id="estado">Pulsa «Activar micrófono» y toca una nota.</p>
+  <p class="nota">Aguja: desviación en cents respecto a la nota (o a la cuerda elegida). Estroboscopio: las franjas se desplazan a f0 − f<sub>ref</sub> franjas por segundo (la frecuencia de batido); se paran cuando está afinado.</p>
+  <details>
+    <summary>Ajustes de procesado</summary>
+    <div class="row" style="margin-top:8px">
+      <label>Modo <select id="selD">
+        <option value="auto" selected>Automático (×4 y, si la nota es aguda, ×2)</option>
+        <option value="4">Graves · ×4 (12 kHz) · 60–1500 Hz</option>
+        <option value="2">Flauta · ×2 (24 kHz) · 60–2600 Hz</option>
+        <option value="1">Sin diezmar (48 kHz) · 60–2600 Hz</option></select></label>
+      <label>Trama <select id="selN"><option value="1" selected>85 ms</option><option value="2">171 ms</option></select></label>
+      <label>La4 = <input id="fA4" type="number" value="440" min="415" max="466" step="1" style="width:70px"> Hz</label>
+    </div>
+  </details>
+</section>
+
+<!-- ============================================================ POR DENTRO -->
+<section>
+  <h2>Por dentro: espectro y función de YIN de la trama actual</h2>
+  <canvas id="spec" class="oscuro" width="880" height="150" aria-label="Espectro de la entrada"></canvas>
+  <p class="nota" id="specNota">Espectro de la entrada (FFT propia de 4096 puntos con ventana de Hann, en dB); las líneas verticales marcan los múltiplos de la f0 estimada.</p>
+  <canvas id="dpc" width="880" height="190" aria-label="Función diferencia normalizada d'(τ)"></canvas>
+  <p class="nota">d'(τ), la función diferencia normalizada de YIN. El periodo es el primer mínimo por debajo del umbral 0,15 (línea roja). La zona gris queda fuera del rango de búsqueda. Después se interpola una parábola sobre d(τ) para obtener τ* con decimales, y f0 = f<sub>s</sub>' / τ*.</p>
+  <div class="cadena" id="cadena"></div>
+</section>
+
+<!-- ============================================================ GENERADOR -->
+<section>
+  <h2>Generador de tonos (referencia de frecuencia exacta)</h2>
+  <div class="row">
+    <label>Nota <select id="genNota"></select></label>
+    <label>Desafinación <input id="genCents" type="number" value="0" step="1" style="width:70px"> cents</label>
+    <label>o frecuencia <input id="genHz" type="number" placeholder="Hz" step="0.01" style="width:95px"></label>
+    <label>Forma <select id="genForma"><option value="sine">Seno</option><option value="triangle" selected>Triángulo</option><option value="sawtooth">Sierra</option></select></label>
+    <label>Volumen <input id="genVol" type="range" min="0" max="0.5" step="0.01" value="0.2" style="width:90px"></label>
+    <button class="sec" id="btnGen">▶ Tocar</button>
+  </div>
+  <p class="kv" id="genOut">&nbsp;</p>
+  <p class="nota">Ábrelo en otro dispositivo (el ordenador u otro móvil) y pon el afinador delante: como se conoce la frecuencia exacta, el error en cents se mide directamente. La precisión depende del reloj de muestreo del dispositivo (±50 ppm ≈ ±0,09 cents).</p>
+</section>
+
+<!-- ============================================================ MEDIDAS -->
+<section>
+  <h2>Medidas reales con el micrófono</h2>
+  <div class="row">
+    <label>Etiqueta <input id="medEtiq" placeholder="p. ej. generador 440 Hz a 1 m" style="width:220px"></label>
+    <label>Referencia <input id="medRef" type="number" step="0.001" placeholder="vacío = nota más cercana" style="width:190px"> Hz</label>
+    <label>Duración <select id="medDur"><option>3</option><option selected>5</option><option>10</option></select> s</label>
+    <button class="sec" id="btnMedir">Medir</button>
+    <button class="sec" id="btnCsv">Descargar CSV</button>
+  </div>
+  <p class="kv" id="medEstado">Activa el micrófono, haz sonar la nota y pulsa «Medir».</p>
+  <div class="tabla" id="medTabla"></div>
+  <p class="nota">Se usa cada estimación (una cada 43 ms) sin suavizar. El error es 1200·log2(f0/f<sub>ref</sub>). Las «válidas» son las tramas con confianza ≥ 0,5. Los «gruesos» son errores de más de 50 cents (octava o nota equivocada). Los estadísticos se calculan sobre las tramas válidas que no son gruesas.</p>
+</section>
+
+<!-- ============================================================ BANCO -->
+<section>
+  <h2>Banco de pruebas (instrumento sintético, sin micrófono)</h2>
+  <div class="row">
+    <label>Nota <select id="selCuerda"></select></label>
+    <label>Desafinación <input id="desaf" type="number" value="15" step="1" style="width:70px"> cents</label>
+    <label>SNR <input id="snr" type="number" value="20" step="1" style="width:70px"> dB</label>
+    <button class="sec" id="btnPrueba">Probar</button>
+    <button class="sec" id="btnBarrido">Comparar configuraciones</button>
+  </div>
+  <div class="tabla" id="pruebaOut"></div>
+</section>
+
+<!-- ============================================================ VALIDACIÓN -->
+<section>
+  <h2>Validación frente a MATLAB</h2>
+  <button class="sec" id="btnVal">Calcular vector de prueba</button>
+  <pre id="valOut">Calcula el FIR, el diezmado y YIN sobre las mismas muestras que matlab/validar_bloques.m.</pre>
+</section>
+
+</main>
+<script src="dsp.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

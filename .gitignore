@@ -1,0 +1,5 @@
+# Entregables del Campus Virtual (memoria, diapositivas, guías): no van al repositorio
+ENTREGAS/
+*.zip
+~$*
+*.asv

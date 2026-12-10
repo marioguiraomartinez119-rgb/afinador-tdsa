@@ -1,0 +1,31 @@
+
+=== Flauta dulce sintética (Do5–Re7, ±50 c, SNR = 20 dB, 20 notas por nota) ===
+Configuración          |err| med. |err| máx. errores >50c   t MATLAB
+F1 YIN x4 fmax 1500        1.12 c     4.45 c       20.0 %     1.00 ms
+F2 YIN x4 fmax 2600        1.26 c     8.40 c        0.0 %     1.00 ms
+F3 YIN x2 N=2048           0.20 c     1.13 c        0.0 %     2.15 ms
+F4 YIN 48k N=4096          0.22 c     0.96 c        0.0 %     2.59 ms
+F5 automatico              0.30 c     1.34 c        0.0 %     3.01 ms
+Errores >50 c de F1 por nota (%):  Do5 0  La5 0  Do6 0  Sol6 0  Re7 100
+F1 YIN x4 fmax 1500       229312 multiplicaciones/trama
+F2 YIN x4 fmax 2600       229312 multiplicaciones/trama
+F3 YIN x2 N=2048          788224 multiplicaciones/trama
+F4 YIN 48k N=4096        2636800 multiplicaciones/trama
+
+Tonos 1–2,6 kHz, |error| máx.: x4 1199.73 c, x2 1.40 c, 48k 0.43 c, automático 1.40 c
+[Warning: The resource '../figuras/salida_flauta.txt' is currently in use.] 
+
+=== Flauta dulce sintética (Do5–Re7, ±50 c, SNR = 20 dB, 20 notas por nota) ===
+Configuración          |err| med. |err| máx. errores >50c   t MATLAB
+F1 YIN x4 fmax 1500        1.12 c     4.45 c       20.0 %     0.92 ms
+F2 YIN x4 fmax 2600        1.26 c     8.40 c        0.0 %     0.92 ms
+F3 YIN x2 N=2048           0.20 c     1.13 c        0.0 %     1.90 ms
+F4 YIN 48k N=4096          0.22 c     0.96 c        0.0 %     2.33 ms
+F5 automatico              0.30 c     1.34 c        0.0 %     2.71 ms
+Errores >50 c de F1 por nota (%):  Do5 0  La5 0  Do6 0  Sol6 0  Re7 100
+F1 YIN x4 fmax 1500       229312 multiplicaciones/trama
+F2 YIN x4 fmax 2600       229312 multiplicaciones/trama
+F3 YIN x2 N=2048          788224 multiplicaciones/trama
+F4 YIN 48k N=4096        2636800 multiplicaciones/trama
+
+Tonos 1–2,6 kHz, |error| máx. sin contar errores >50 c: x4 11.50 c (1 errores de octava de 98), x2 1.40 c, 48k 0.43 c, automático 1.40 c

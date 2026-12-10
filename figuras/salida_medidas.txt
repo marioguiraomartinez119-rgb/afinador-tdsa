@@ -1,0 +1,21 @@
+
+=== Cuerdas de guitarra (micrófono de móvil, SNR = 20 dB, 20 pulsaciones por cuerda) ===
+Configuración          |err| med. errores >50c t/trama MATLAB
+C1 YIN D=4 N=1024          1.87 c        0.0 %         1.05 ms
+C2 YIN D=4 N=2048          2.45 c        0.0 %         2.01 ms
+C3 YIN 48k N=4096          2.04 c        0.0 %         2.57 ms
+C4 pico FFT N=4096         0.91 c       40.0 %         0.13 ms
+Errores de octava del pico FFT por cuerda (%):  Mi2 100  La2 100  Re3 40  Sol3 0  Si3 0  Mi4 0
+C1 YIN D=4 N=1024         229312 multiplicaciones/trama
+C2 YIN D=4 N=2048         498624 multiplicaciones/trama
+C3 YIN 48k N=4096        2636800 multiplicaciones/trama
+
+Tonos 60-1000 Hz: error máx. 65.2 c sin interpolación, 1.36 c con interpolación
+                          SNR_-10    SNR_-5    SNR_0    SNR_5    SNR_10    SNR_15    SNR_20    SNR_25    SNR_30
+                          _______    ______    _____    _____    ______    ______    ______    ______    ______
+
+    C1 YIN D=4 N=1024      43.8       37.5     29.2        0         0         0         0         0         0 
+    C2 YIN D=4 N=2048      41.7       37.5     10.4        0         0         0         0         0         0 
+    C3 YIN 48k N=4096      47.9       35.4     33.3     27.1         0         0         0         0         0 
+    C4 pico FFT N=4096     47.9       41.7     41.7     39.6      39.6      39.6      39.6      39.6      39.6 
+

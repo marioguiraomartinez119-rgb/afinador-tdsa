@@ -1,0 +1,30 @@
+
+=== 1) Bloques propios frente a MATLAB ===
+  disenar_fir vs fir1(hamming):          máx |Δh| = 5.55e-17
+  diezmar vs filter()+submuestreo:       máx |Δy| = 1.11e-15
+  |H| a 7 kHz (componente que se replegaría): -59.0 dB
+  YIN sobre el vector de prueba: f0 = 109.9990 Hz (real 110 Hz, error -0.016 cents), conf = 0.9998
+
+=== 2) JavaScript (webapp/dsp.js) frente a MATLAB, mismas muestras ===
+  Coeficientes FIR:        máx |Δh| = 8.67e-19   (Σh² JS 0.164755625567, MATLAB 0.164755625567)
+  Salida del diezmador:    máx |Δy| = 4.44e-16   energía: error rel. 6.54e-16
+  d'(τ) de YIN:            máx |Δd'| = 2.89e-15
+  τ* interpolado: JS 109.0919212196, MATLAB 109.0919212196
+  f0: JS 109.9989794464 Hz, MATLAB 109.9989794464 Hz  (Δ = 0.00e+00 cents)
+
+RESULTADO GLOBAL: true
+
+=== 1) Bloques propios frente a MATLAB ===
+  disenar_fir vs fir1(hamming):          máx |Δh| = 5.55e-17
+  diezmar vs filter()+submuestreo:       máx |Δy| = 1.11e-15
+  |H| a 7 kHz (componente que se replegaría): -59.0 dB
+  YIN sobre el vector de prueba: f0 = 109.9990 Hz (real 110 Hz, error -0.016 cents), conf = 0.9998
+
+=== 2) JavaScript (webapp/dsp.js) frente a MATLAB, mismas muestras ===
+  Coeficientes FIR:        máx |Δh| = 8.67e-19   (Σh² JS 0.164755625567, MATLAB 0.164755625567)
+  Salida del diezmador:    máx |Δy| = 4.44e-16   energía: error rel. 6.54e-16
+  d'(τ) de YIN:            máx |Δd'| = 2.89e-15
+  τ* interpolado: JS 109.0919212196, MATLAB 109.0919212196
+  f0: JS 109.9989794464 Hz, MATLAB 109.9989794464 Hz  (Δ = 0.00e+00 cents)
+
+RESULTADO GLOBAL: true
