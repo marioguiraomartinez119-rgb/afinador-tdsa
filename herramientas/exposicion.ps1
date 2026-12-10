@@ -377,11 +377,12 @@ Lista $s 490 118 440 250 @(
   @('!',$warn,'Supuso que el instrumento era una guitarra → rango 60–1500 Hz (lo cambiamos al decirle que sólo había flautas)'),
   @('!',$warn,'Interpolación sobre d'' sesgada (6,3 c) → barrido de tonos'),
   @('!',$warn,'Una cifra en un texto que no salía de ninguna medida → revisar texto contra salida'),
-  @('!',$warn,'Primer modo automático: Sol6 una octava abajo → caso límite')
+  @('!',$warn,'Primer modo automático: Sol6 una octava abajo → caso límite'),
+  @('!',$warn,'No probó la app en un móvil: salía cortada → lo vimos al abrirla nosotros')
 ) 13.5 | Out-Null
 $b = $s.Shapes.AddShape(5, 38, 390, 892, 100); $b.Fill.ForeColor.RGB = (RGB 232 242 235); $b.Line.ForeColor.RGB = $ok
 $r = $b.TextFrame.TextRange
-$r.Text = "Lección: los fallos no fueron de programación sino de supuestos y de detalle numérico, y se detectaron MIDIENDO frente a una referencia independiente (MATLAB, tonos de frecuencia conocida), no leyendo el código. Decidimos nosotros el tema, el instrumento y el rango, el alcance y las pruebas reales."
+$r.Text = "Lección: casi todos los fallos fueron de supuestos y de detalle numérico, y se detectaron MIDIENDO frente a una referencia independiente (MATLAB, tonos de frecuencia conocida) o USANDO la app, no leyendo el código. Decidimos nosotros el tema, el instrumento y el rango, el alcance y las pruebas reales."
 $r.Font.Name = 'Segoe UI'; $r.Font.Size = 13.5; $r.Font.Color.RGB = $ink
 Notas $s @'
 SERGIO · 18:30–19:30

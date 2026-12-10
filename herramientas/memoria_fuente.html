@@ -254,13 +254,16 @@ Tema A1 del catálogo · Profesor: Rafael Berenguer Vidal</p>
 <tr><td>Navegador (Chrome) y el móvil</td><td>Probar la aplicación, medir tiempos de proceso y hacer las pruebas reales</td></tr>
 </table>
 
-<h2>6.2. Prompts relevantes y cómo se refinaron</h2><p>Los cuatro primeros son nuestras peticiones a la IA, citadas de forma resumida.</p>
+<h2>6.2. Prompts relevantes y cómo se refinaron</h2><p>Los siete primeros son nuestras peticiones a la IA, citadas de forma resumida.</p>
 <ol>
 <li><i>«Tenemos que hacer este proyecto entre Sergio y yo. […] Dame lo que tenga que entregarle al profesor»</i>, con el enunciado y los apuntes en una carpeta. La IA propuso primero el tema A9 (módem acústico) y lo empezó a desarrollar.</li>
 <li><i>«Sergio entregó la propuesta y escogió el A1, cámbialo por ese y dame el avance para entregar»</i>. Hubo que reconducir el trabajo: el tema lo habíamos decidido nosotros. A partir de aquí se diseñó el afinador (FIR + diezmado + YIN) y el material del punto de control.</li>
 <li><i>«No tenemos guitarra, como mucho flautas»</i>. Este dato cambió el diseño. La IA midió qué pasaba con el rango de la flauta (hasta 2,3 kHz), vio que con ×4 había errores y propuso el modo ×2.</li>
 <li><i>«Monta y deja terminada la app […] hay que exponerla entendiendo cómo funciona todo»</i>. Con este prompt se hicieron las ampliaciones (cuerda a cuerda, estroboscopio, modo automático), el generador y las medidas reales, esta memoria y la guía para preparar la exposición.</li>
-<li>Entre una petición y otra, la IA propuso por su cuenta los experimentos que justifican cada decisión: barridos de frecuencia, repetir la medida con B = 0 y comparar configuraciones. Nosotros revisamos que cada cifra del texto coincidiera con la salida de MATLAB.</li></ol><p class="pend">[PENDIENTE: añadir aquí 2 o 3 preguntas que hagáis a la IA para entender el código al preparar la exposición (por ejemplo, «explícame línea a línea la función yin de dsp.js») y qué aprendisteis con ellas.]</p>
+<li><i>«Mi flauta es una flauta dulce, ¿valdrá? No tenemos instrumentos a mano, a lo mejor con un vídeo de YouTube nos apañamos»</i>. Sirvió para separar dos tipos de prueba: la precisión se mide con el generador de tonos, cuya frecuencia es exacta, y la flauta y un vídeo de notas de afinación de guitarra sólo sirven como comprobación cualitativa, porque su afinación no se conoce con exactitud (Tabla 6).</li>
+<li><i>«Cuando la abro en el móvil me sale media pantalla cortada, demasiado ampliada»</i>. Un fallo que la IA no había visto porque sólo había probado la app en el PC (apartado 6.3).</li>
+<li><i>«Mirando el enunciado veo que hace falta indicar el uso de la IA, ¿lo has tenido en cuenta?»</i>. Comprobamos este apartado punto por punto contra el apartado 7 del enunciado.</li>
+<li>Entre una petición y otra, la IA propuso por su cuenta los experimentos que justifican cada decisión: barridos de frecuencia, repetir la medida con B = 0 y comparar configuraciones. Nosotros revisamos que cada cifra del texto coincidiera con la salida de MATLAB.</li></ol>
 
 <h2>6.3. Errores e imprecisiones detectados y cómo se corrigieron</h2>
 <table class="t">
@@ -272,6 +275,8 @@ Tema A1 del catálogo · Profesor: Rafael Berenguer Vidal</p>
 <tr><td>El título de la Figura 5 daba como «error máximo» 1200 c, porque incluía un error de octava</td><td>Revisando la figura</td><td>Se separan el error fino y el número de errores gruesos</td></tr>
 <tr><td>Generadores aleatorios distintos en JavaScript y MATLAB: la validación no comparaba las mismas muestras</td><td>Al diseñar la validación</td><td>Generador de Park-Miller idéntico en los dos lenguajes</td></tr>
 <tr><td>Errores de programación en MATLAB (función anidada en un script, fprintf con celdas, figuras con tema oscuro)</td><td>Al ejecutar los scripts</td><td>Corregidos uno a uno al ejecutar</td></tr>
+<tr><td>En el móvil la página salía ampliada y cortada: medía 690 px de ancho en una pantalla de 375 px, porque la rejilla de la página crecía con su elemento más ancho</td><td>Al abrirla nosotros en el móvil, ya publicada. La IA sólo la había probado en el navegador del PC</td><td>Columna de la rejilla limitada al ancho de la pantalla (<i>minmax(0, 1fr)</i>); comprobado simulando una pantalla de 375 px</td></tr>
+<tr><td>La IA intentó hacer la medida real con el altavoz y el micrófono del mismo portátil: mientras suena el altavoz, el micrófono baja a un valor eficaz de 10⁻⁵, menor que el ruido de la sala (≈ 10⁻³)</td><td>Comparando la grabación con y sin sonido</td><td>Es la cancelación de eco del propio portátil. La medida real se hace con dos dispositivos: el generador en el portátil y el afinador en el móvil</td></tr>
 </table>
 
 <h2>6.4. Cómo se verificó cada parte crítica</h2>
@@ -284,14 +289,15 @@ Tema A1 del catálogo · Profesor: Rafael Berenguer Vidal</p>
 
 <h2>6.5. Valoración crítica</h2>
 <p><b>Lo que la IA resolvió bien.</b> Resolvió con rapidez y sin errores lo que es «oficio»: la Web Audio API, la interfaz, los scripts de MATLAB, las figuras con ejes y unidades y la generación de documentos. Planteó una arquitectura razonable desde el principio (diezmar y usar YIN en vez del pico de la FFT) y justificó los parámetros con números. También fue útil para diseñar experimentos que separaran causas, por ejemplo repetir la medida con B = 0 para demostrar que el error de 2 c se debe a la inarmonicidad.</p>
-<p><b>Dónde falló.</b> Los fallos no fueron de programación sino de supuestos y de detalle numérico:</p>
+<p><b>Dónde falló.</b> Casi todos los fallos fueron de supuestos y de detalle numérico, no de programación:</p>
 <ul>
 <li>dio por hecho que el instrumento era una guitarra;</li>
 <li>eligió una interpolación sesgada;</li>
 <li>escribió en un texto una cifra que no había medido;</li>
-<li>propuso un modo automático que fallaba en un caso límite.</li>
+<li>propuso un modo automático que fallaba en un caso límite;</li>
+<li>dio la app por terminada sin haberla probado en un móvil, donde salía cortada.</li>
 </ul>
-<p>Todos se detectaron midiendo, no leyendo el código, y eso confirma que no basta con que el código «funcione»: hay que comprobarlo contra una referencia independiente.</p>
+<p>Todos se detectaron midiendo o usando la app, no leyendo el código, y eso confirma que no basta con que el código «funcione»: hay que comprobarlo contra una referencia independiente.</p>
 <p><b>Lo que decidimos nosotros.</b> El tema; el instrumento con el que se iba a probar, y con él el rango de frecuencias; el alcance final de la aplicación; y cómo hacer las pruebas reales. Lo más importante fue entender cada bloque hasta poder explicarlo sin el código delante, porque, como dice el enunciado, una parte que no se sabe explicar no cuenta como hecha.</p>
 
 <!-- ===================================================================== 7 -->

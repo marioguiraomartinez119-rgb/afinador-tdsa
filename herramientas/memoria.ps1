@@ -31,7 +31,7 @@ $html = [regex]::Replace($html, '<p class="eq">(.+?)</p>', '<p class=eq>@@EQ@@$1
 $css = @'
 <style>
  body { font-family: Calibri, sans-serif; font-size: 11pt; }
- p, li { text-align: justify; line-height: 115%; margin: 0 0 6pt 0; }
+ p, li { text-align: justify; line-height: 108%; margin: 0 0 4pt 0; }
  h1 { font-family: Calibri, sans-serif; font-size: 15pt; color: #1c5c38; margin: 16pt 0 6pt 0; }
  h2 { font-family: Calibri, sans-serif; font-size: 12pt; color: #1f4f8c; margin: 10pt 0 4pt 0; }
  table.t { border-collapse: collapse; margin: 2pt auto 8pt auto; width: 100%; }
