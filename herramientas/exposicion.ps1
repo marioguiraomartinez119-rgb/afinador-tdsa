@@ -344,9 +344,12 @@ $tb = Tabla $s 30 88 @(
   @('Generador La4','440,000','…','…','…','…'),
   @('Generador La4 +20 c','445,112','…','…','…','…'),
   @('Generador La6','1760,000','…','…','…','…'),
-  @('Flauta dulce La5','nota','…','…','…','…')) @(150,80,65,80,75,70) 11.5
-for($r=2;$r -le 6;$r++){ for($c=3;$c -le 6;$c++){ $tb.Table.Cell($r,$c).Shape.Fill.ForeColor.RGB = $yellow } }
-Caja $s 30 250 520 40 'Rellenar con la tabla «Medidas reales» de la app (5 s por medida, unas 115 estimaciones).' 11 $warn | Out-Null
+  @('Flauta dulce La5','nota','…','…','…','…'),
+  @('YouTube guitarra Mi2 *','82,407','…','…','…','…'),
+  @('YouTube guitarra La2 *','110,000','…','…','…','…')) @(150,80,65,80,75,70) 11.5
+for($r=2;$r -le 8;$r++){ for($c=3;$c -le 6;$c++){ $tb.Table.Cell($r,$c).Shape.Fill.ForeColor.RGB = $yellow } }
+Caja $s 30 300 520 40 '* Comprobación cualitativa: afinación del vídeo no exacta y el altavoz del portátil apenas da 82 Hz.' 10 $mut | Out-Null
+Caja $s 30 325 520 40 'Rellenar con la tabla «Medidas reales» de la app (5 s por medida, unas 115 estimaciones).' 11 $warn | Out-Null
 Lista $s 580 92 350 400 @(
   @('▸',$acc,'Proceso: 0,25 ms por trama (×4) y ~0,6 ms con la 2.ª etapa → < 2 % de la CPU'),
   @('▸',$acc,'Latencia ≈ 170 ms:'),
