@@ -337,21 +337,20 @@ La app lo hace sola: primero analiza a 12 kHz, que es barato, y si la nota sale 
 '@
 
 # ---------------------------------------------------------------- 14. real, coste y latencia
-$s = Diapo 14 'Medidas reales, coste y latencia' 'Micrófono del móvil · generador de tonos en el portátil (frecuencia exacta) y flauta dulce' 'Sergio'
+$s = Diapo 14 'Pruebas reales, coste y latencia' 'App publicada en un iPhone · tonos de un generador en otro dispositivo, por el altavoz' 'Sergio'
 $tb = Tabla $s 30 88 @(
-  @('Fuente','f ref (Hz)','válidas','error medio','desv. típ.','|err| máx.'),
-  @('Generador La2','110,000','…','…','…','…'),
-  @('Generador La4','440,000','…','…','…','…'),
-  @('Generador La4 +20 c','445,112','…','…','…','…'),
-  @('Generador La6','1760,000','…','…','…','…'),
-  @('Flauta dulce La5','nota','…','…','…','…'),
-  @('YouTube guitarra Mi2 *','82,407','…','…','…','…'),
-  @('YouTube guitarra La2 *','110,000','…','…','…','…')) @(150,80,65,80,75,70) 11.5
-for($r=2;$r -le 8;$r++){ for($c=3;$c -le 6;$c++){ $tb.Table.Cell($r,$c).Shape.Fill.ForeColor.RGB = $yellow } }
-Caja $s 30 300 520 40 '* Comprobación cualitativa: afinación del vídeo no exacta y el altavoz del portátil apenas da 82 Hz.' 10 $mut | Out-Null
-Caja $s 30 325 520 40 'Rellenar con la tabla «Medidas reales» de la app (5 s por medida, unas 115 estimaciones).' 11 $warn | Out-Null
-Lista $s 580 92 350 400 @(
-  @('▸',$acc,'Proceso: 0,25 ms por trama (×4) y ~0,6 ms con la 2.ª etapa → < 2 % de la CPU'),
+  @('Nota','generada (Hz)','detectada (Hz)','error (c)','confianza'),
+  @('Mi2','82,41','82,40','−0,1','0,98'),
+  @('La2','110,00','110,00','+0,1','1,00'),
+  @('Re3','146,83','146,79','−0,6','0,98'),
+  @('Sol3','196,00','196,08','+0,7','0,98'),
+  @('Si3','246,94','246,83','−0,8','0,96'),
+  @('La4','440,00','440,16','+0,6','0,96'),
+  @('La5','880,00','879,78','−0,4','0,99')) @(80,105,110,85,85) 11.5
+Caja $s 30 285 480 60 'Nota correcta en las 7 pruebas · |error| ≤ 0,8 c (0,47 c de media) · muy por debajo de los 5 c de tolerancia. Capturas en el Anexo A de la memoria.' 12.5 $ok -bold | Out-Null
+Caja $s 30 350 480 80 'Alcance: una lectura por frecuencia con tonos electrónicos de 82 a 880 Hz. Sin pruebas con flauta, guitarra o voz, ni series con «Medidas reales» (sin desviación típica). Una onda cuadrada no reproduce el 2.º armónico dominante de una cuerda grave.' 11 $mut | Out-Null
+Lista $s 560 92 370 400 @(
+  @('▸',$acc,'Proceso: 0,25 ms por trama (×4) y ~0,6 ms con la 2.ª etapa → < 2 % de la CPU (el móvil muestra 0–1 ms)'),
   @('▸',$acc,'Latencia ≈ 170 ms:'),
   @('',$acc,'   bloque del navegador 43 ms'),
   @('',$acc,'   + media trama 43 ms'),
@@ -360,8 +359,9 @@ Lista $s 580 92 350 400 @(
 ) 14 | Out-Null
 Notas $s @'
 SERGIO · 17:30–18:30
-(Decid aquí los resultados reales de la tabla: error medio y desviación típica con el generador, y qué pasa con la flauta.) Con el generador la referencia es exacta, así que medimos el error del afinador de verdad, con la sala y el micrófono reales. Con la flauta lo que se mide también incluye lo desafinado que esté la flauta o quien sopla.
-El cálculo no es un problema: un cuarto de milisegundo por trama, menos del 2 % del tiempo disponible. La latencia viene de la forma de procesar: el bloque del navegador, que la estimación representa el centro de la trama, y la mediana, que espera a tener varias estimaciones. En total unos 170 ms, suficiente para afinar.
+Para probarlo de verdad abrimos la app publicada en un iPhone y pusimos un generador de tonos en otro dispositivo, con el sonido saliendo por el altavoz. Probamos siete frecuencias, de Mi2 a La5. En las siete la nota fue la correcta y el error estuvo entre −0,8 y +0,7 cents, menos de medio cent de media: muy por debajo de los 5 cents que el oído distingue. Las capturas están en el anexo A de la memoria.
+Hay que decir el alcance: es una lectura por frecuencia y con tonos electrónicos; no lo hemos probado con instrumentos ni hemos hecho series largas, así que no tenemos desviación típica.
+El cálculo no es un problema: un cuarto de milisegundo por trama, menos del 2 % del tiempo disponible; el móvil marca 0 o 1 ms. La latencia viene de la forma de procesar: el bloque del navegador, que la estimación representa el centro de la trama, y la mediana. En total unos 170 ms, suficiente para afinar.
 '@
 
 # ---------------------------------------------------------------- 15. IA

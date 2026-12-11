@@ -5,6 +5,10 @@
 #   <p class="eq">…</p>                    ecuación en formato lineal de Word (UnicodeMath)
 #   @@TOC@@                                índice automático
 # Las figuras se incrustan en el .docx (no quedan enlazadas).
+# AVISO: desde el 11-12-2026 la memoria se edita a mano en Word (versión de Sergio con las pruebas reales
+# y el Anexo A). Este script la sobrescribiría con la versión antigua: sólo se ejecuta con -Forzar.
+param([switch]$Forzar)
+if (-not $Forzar) { Write-Host "La memoria se edita ya en Word: este script la sobrescribiría. Usa -Forzar si de verdad quieres regenerarla desde memoria_fuente.html."; exit 1 }
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot -Parent
 $fig  = Join-Path $raiz 'figuras'
