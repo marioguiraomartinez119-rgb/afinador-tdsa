@@ -78,27 +78,42 @@ function objetivo(f, fA4) {
 }
 
 // ------------------------------------------------------------ aguja
+// Arco de −50 a +50 cents; la aguja se mueve suavemente hacia el último valor
+// (sólo es la animación de la pantalla: el valor medido no se suaviza aquí).
 const gc = $('gauge').getContext('2d');
-function dibujarAguja(cents) {
-  const W = 560, H = 120, cx = W / 2, cy = H - 6, R = 92;
+let agujaObj = null, agujaPos = 0;
+function dibujarAguja(cents) { agujaObj = cents; }
+function pintarAguja() {
+  const W = 900, H = 540, cx = W / 2, cy = 505, R = 390;
+  const ang = c => (c / 50) * (Math.PI / 2) * 0.9;              // ángulo desde la vertical
+  const arco = (c1, c2, r) => { gc.beginPath(); gc.arc(cx, cy, r, ang(c1) - Math.PI / 2, ang(c2) - Math.PI / 2); };
+  const P = (c, r) => [cx + r * Math.sin(ang(c)), cy - r * Math.cos(ang(c))];
+  if (agujaObj !== null) agujaPos += (Math.max(-50, Math.min(50, agujaObj)) - agujaPos) * 0.25;
   gc.clearRect(0, 0, W, H);
-  gc.lineWidth = 2;
-  const ang = c => (c / 50) * (Math.PI / 2) * 0.85;          // ángulo desde la vertical
-  for (let c = -50; c <= 50; c += 10) {
-    const a = ang(c), r1 = c % 50 === 0 ? R - 16 : R - 9;
-    gc.strokeStyle = Math.abs(c) <= 5 ? '#1d7f46' : '#9aa5b1';
-    gc.beginPath(); gc.moveTo(cx + r1 * Math.sin(a), cy - r1 * Math.cos(a));
-    gc.lineTo(cx + R * Math.sin(a), cy - R * Math.cos(a)); gc.stroke();
+  gc.lineCap = 'round';
+  gc.lineWidth = 30; gc.strokeStyle = 'rgba(255,255,255,0.06)'; arco(-50, 50, R); gc.stroke();
+  gc.strokeStyle = 'rgba(251,191,36,0.22)'; arco(-15, 15, R); gc.stroke();
+  gc.strokeStyle = 'rgba(52,211,153,0.55)'; arco(-5, 5, R); gc.stroke();
+  gc.lineCap = 'butt';
+  for (let c = -50; c <= 50; c += 5) {
+    const mayor = c % 25 === 0, [x1, y1] = P(c, R - 30), [x2, y2] = P(c, R - (mayor ? 62 : 44));
+    gc.lineWidth = mayor ? 4 : 2; gc.strokeStyle = mayor ? 'rgba(232,238,247,0.7)' : 'rgba(232,238,247,0.25)';
+    gc.beginPath(); gc.moveTo(x1, y1); gc.lineTo(x2, y2); gc.stroke();
   }
-  gc.font = '12px system-ui'; gc.fillStyle = '#5d6672'; gc.textAlign = 'center';
-  gc.fillText('−50', cx - R - 14, cy - 10); gc.fillText('+50', cx + R + 14, cy - 10); gc.fillText('0', cx, cy - R - 6);
-  if (cents === null) return;
-  const a = ang(Math.max(-50, Math.min(50, cents)));
-  gc.strokeStyle = Math.abs(cents) <= 5 ? '#1d7f46' : Math.abs(cents) <= 15 ? '#c27a00' : '#b3261e';
-  gc.lineWidth = 4; gc.beginPath(); gc.moveTo(cx, cy);
-  gc.lineTo(cx + (R - 4) * Math.sin(a), cy - (R - 4) * Math.cos(a)); gc.stroke();
+  gc.font = '600 26px -apple-system, system-ui, sans-serif'; gc.fillStyle = '#8a98ad'; gc.textAlign = 'center'; gc.textBaseline = 'middle';
+  for (const c of [-50, -25, 0, 25, 50]) { const [x, y] = P(c, R + 44); gc.fillText(c > 0 ? '+' + c : c === 0 ? '0' : '−' + -c, x, y); }
+  gc.font = '22px -apple-system, system-ui, sans-serif'; gc.fillStyle = 'rgba(138,152,173,0.7)';
+  gc.fillText('grave', cx - R + 40, cy + 18); gc.fillText('aguda', cx + R - 40, cy + 18);
+  if (agujaObj === null) return;
+  const a = Math.abs(agujaPos), col = a <= 5 ? '#34d399' : a <= 15 ? '#fbbf24' : '#f87171';
+  gc.lineCap = 'round'; gc.lineWidth = 30; gc.strokeStyle = col; gc.globalAlpha = 0.35;
+  arco(Math.min(0, agujaPos), Math.max(0, agujaPos) + 0.01, R); gc.stroke(); gc.globalAlpha = 1;
+  const [xa, ya] = P(agujaPos, R - 92), [xb, yb] = P(agujaPos, R + 16);
+  gc.shadowColor = col; gc.shadowBlur = 24; gc.strokeStyle = col; gc.lineWidth = 10;
+  gc.beginPath(); gc.moveTo(xa, ya); gc.lineTo(xb, yb); gc.stroke();
+  const [xc, yc] = P(agujaPos, R); gc.fillStyle = col; gc.beginPath(); gc.arc(xc, yc, 17, 0, 2 * Math.PI); gc.fill();
+  gc.shadowBlur = 0; gc.fillStyle = '#0b1220'; gc.beginPath(); gc.arc(xc, yc, 7, 0, 2 * Math.PI); gc.fill();
 }
-dibujarAguja(null);
 
 // ------------------------------------------------------ estroboscopio
 // Las franjas avanzan (f0 − fref) franjas por segundo: es la frecuencia de batido
@@ -107,14 +122,18 @@ const stc = $('strobe').getContext('2d');
 let fase = 0, tPrev = performance.now();
 function animarStrobe(t) {
   const dt = Math.min(0.1, (t - tPrev) / 1000); tPrev = t;
-  const W = 560, H = 44, P = 28;                                 // P = anchura de un periodo de franjas (px)
+  const W = 920, H = 72, P = 56;                                 // P = anchura de un periodo de franjas (px)
   const activo = ultimo && t - ultimo.t < 500;
   if (activo) fase += Math.max(-8, Math.min(8, ultimo.f - ultimo.fref)) * P * dt;
-  stc.fillStyle = '#10161d'; stc.fillRect(0, 0, W, H);
+  stc.fillStyle = '#0f1729'; stc.fillRect(0, 0, W, H);
   const enTono = activo && Math.abs(1200 * Math.log2(ultimo.f / ultimo.fref)) <= 3;
-  stc.fillStyle = !activo ? '#33404d' : enTono ? '#5fd38d' : '#e0a030';
+  stc.fillStyle = !activo ? 'rgba(255,255,255,0.08)' : enTono ? '#34d399' : '#fbbf24';
   const x0 = ((fase % P) + P) % P - P;
-  for (let x = x0; x < W; x += P) stc.fillRect(x, 6, P / 2, H - 12);
+  for (let x = x0; x < W; x += P) stc.fillRect(x, 12, P / 2, H - 24);
+  const g = stc.createLinearGradient(0, 0, W, 0);                // bordes difuminados
+  g.addColorStop(0, '#0f1729'); g.addColorStop(0.12, 'rgba(15,23,41,0)'); g.addColorStop(0.88, 'rgba(15,23,41,0)'); g.addColorStop(1, '#0f1729');
+  stc.fillStyle = g; stc.fillRect(0, 0, W, H);
+  pintarAguja();
   requestAnimationFrame(animarStrobe);
 }
 requestAnimationFrame(animarStrobe);
@@ -137,6 +156,7 @@ function mostrar(r, ms, x, fs) {
   $('notaEn').textContent = o.nombreEn;
   const afinada = Math.abs(o.cents) <= 5;
   $('nota').style.color = afinada ? 'var(--ok)' : 'var(--ink)';
+  $('tuner').classList.toggle('afinada', afinada);
   $('cents').textContent = `${o.cents >= 0 ? '+' : '−'}${Math.abs(o.cents).toFixed(1)} cents`;
   $('consejo').textContent = afinada ? '✓ Afinada' : o.cuerda ? (o.cents < 0 ? '↑ Tensa la cuerda (está grave)' : '↓ Afloja la cuerda (está aguda)')
                                                   : (o.cents < 0 ? 'Un poco grave' : 'Un poco aguda');
@@ -202,15 +222,19 @@ function espectro(f0, x, fs) {
   DSP.fft(re, im);
   const fMax = f0 > 700 ? 4000 : 1500;
   const W = sc.width, H = sc.height, kmax = Math.round(fMax / fs * NF);
-  sg.fillStyle = '#0d1117'; sg.fillRect(0, 0, W, H);
-  sg.strokeStyle = '#47627f'; sg.lineWidth = 1;
+  sg.fillStyle = '#0f1729'; sg.fillRect(0, 0, W, H);
+  sg.strokeStyle = 'rgba(91,140,255,0.35)'; sg.lineWidth = 1; sg.setLineDash([4, 5]);
   for (let k = 1; f0 * k < fMax; k++) { const x = f0 * k / fMax * W; sg.beginPath(); sg.moveTo(x, 0); sg.lineTo(x, H); sg.stroke(); }
+  sg.setLineDash([]);
   const mag = []; let mx = -1e9;
   for (let k = 0; k <= kmax; k++) { const v = 10 * Math.log10(re[k] * re[k] + im[k] * im[k] + 1e-12); mag.push(v); mx = Math.max(mx, v); }
-  sg.strokeStyle = '#5fd38d'; sg.lineWidth = 1.5; sg.beginPath();
-  mag.forEach((v, k) => { const x = k / kmax * W, y = H * Math.min(1, (mx - v) / 70); k ? sg.lineTo(x, y) : sg.moveTo(x, y); });
-  sg.stroke();
-  sg.fillStyle = '#9aa5b1'; sg.font = '12px system-ui';
+  const yv = v => 8 + (H - 30) * Math.min(1, (mx - v) / 70);
+  sg.beginPath(); mag.forEach((v, k) => { const x = k / kmax * W; k ? sg.lineTo(x, yv(v)) : sg.moveTo(x, yv(v)); });
+  sg.strokeStyle = '#34d399'; sg.lineWidth = 2; sg.stroke();
+  sg.lineTo(W, H); sg.lineTo(0, H); sg.closePath();
+  const gr = sg.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(52,211,153,0.35)'); gr.addColorStop(1, 'rgba(52,211,153,0)');
+  sg.fillStyle = gr; sg.fill();
+  sg.fillStyle = '#8a98ad'; sg.font = '13px system-ui';
   for (let f = 0; f <= fMax; f += fMax / 5) sg.fillText(f + ' Hz', Math.min(W - 50, f / fMax * W + 3), H - 4);
   $('specNota').textContent = `Espectro de la entrada, 0–${fMax / 1000} kHz (FFT propia de 4096 puntos con ventana de Hann, 70 dB de margen); las líneas verticales marcan los múltiplos de la f0 estimada.`;
 }
@@ -220,25 +244,25 @@ function dibujarDp(r) {
   const cv = $('dpc'), g = cv.getContext('2d'), W = cv.width, H = cv.height, p = r.p, dp = r.dp;
   const x0 = 40, y0 = 10, w = W - 50, h = H - 34, yMax = 1.6;
   const X = t => x0 + t / p.tauMax * w, Y = v => y0 + h * (1 - Math.min(v, yMax) / yMax);
-  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#eceff3'; g.fillRect(x0, y0, X(p.tauMin) - x0, h);           // fuera del rango de búsqueda
-  g.strokeStyle = '#c9ced6'; g.lineWidth = 1; g.strokeRect(x0, y0, w, h);
-  g.fillStyle = '#5d6672'; g.font = '12px system-ui'; g.textAlign = 'right';
+  g.fillStyle = '#0f1729'; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(x0, y0, X(p.tauMin) - x0, h);           // fuera del rango de búsqueda
+  g.strokeStyle = 'rgba(255,255,255,0.1)'; g.lineWidth = 1; g.strokeRect(x0, y0, w, h);
+  g.fillStyle = '#8a98ad'; g.font = '13px system-ui'; g.textAlign = 'right';
   for (const v of [0, 0.5, 1, 1.5]) g.fillText(v.toFixed(1), x0 - 4, Y(v) + 4);
   g.textAlign = 'center';
   const paso = p.tauMax > 300 ? 100 : 50;
   for (let t = 0; t <= p.tauMax; t += paso) g.fillText(t, X(t), H - 10);
   g.textAlign = 'right'; g.fillText("τ (muestras a " + p.fsd + " Hz)", x0 + w - 6, y0 + 16); g.fillText("d'(τ)", x0 + w - 6, y0 + 32);
-  g.strokeStyle = '#b3261e'; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(x0, Y(p.umbral)); g.lineTo(x0 + w, Y(p.umbral)); g.stroke(); g.setLineDash([]);
-  g.strokeStyle = '#1f5fbf'; g.lineWidth = 1.5; g.beginPath();
+  g.strokeStyle = '#f87171'; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(x0, Y(p.umbral)); g.lineTo(x0 + w, Y(p.umbral)); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = '#5b8cff'; g.lineWidth = 2; g.beginPath();
   for (let t = 0; t <= p.tauMax; t++) { t ? g.lineTo(X(t), Y(dp[t])) : g.moveTo(X(t), Y(dp[t])); }
   g.stroke();
   if (r.conf >= 0.5) {
-    g.fillStyle = '#b3261e'; g.beginPath(); g.arc(X(r.tauEst), Y(dp[r.tau]), 5, 0, 2 * Math.PI); g.fill();
+    g.fillStyle = '#fbbf24'; g.beginPath(); g.arc(X(r.tauEst), Y(dp[r.tau]), 6, 0, 2 * Math.PI); g.fill();
     const txt = `τ* = ${r.tauEst.toFixed(2)} → f0 = ${(p.fsd / r.tauEst).toFixed(2)} Hz`, tw = g.measureText(txt).width;
     const tx = Math.min(X(r.tauEst) + 10, W - tw - 14), ty = Y(0.45);
-    g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(tx - 3, ty - 13, tw + 6, 18);
-    g.fillStyle = '#b3261e'; g.textAlign = 'left'; g.fillText(txt, tx, ty);
+    g.fillStyle = 'rgba(15,23,41,0.9)'; g.fillRect(tx - 3, ty - 13, tw + 6, 18);
+    g.fillStyle = '#fbbf24'; g.textAlign = 'left'; g.fillText(txt, tx, ty);
   }
 }
 

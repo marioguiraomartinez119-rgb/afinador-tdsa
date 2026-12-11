@@ -1,0 +1,16 @@
+{
+  "name": "Afinador",
+  "short_name": "Afinador",
+  "description": "Afinador de instrumentos en tiempo real (FIR, diezmado y YIN) · TDSA 2026-27",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

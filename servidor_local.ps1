@@ -19,8 +19,10 @@ try {
       $b = [IO.File]::ReadAllBytes($f)
       $ext = [IO.Path]::GetExtension($f).ToLower()
       $c.Response.ContentType = if ($tipos[$ext]) { $tipos[$ext] } else { 'application/octet-stream' }
-      $c.Response.OutputStream.Write($b, 0, $b.Length)
+      $c.Response.ContentLength64 = $b.Length
+      # una petición HEAD no lleva cuerpo; un cliente que corta la conexión no debe parar el servidor
+      if ($c.Request.HttpMethod -ne 'HEAD') { try { $c.Response.OutputStream.Write($b, 0, $b.Length) } catch {} }
     } else { $c.Response.StatusCode = 404 }
-    $c.Response.Close()
+    try { $c.Response.Close() } catch {}
   }
 } finally { $l.Stop() }

@@ -3,3 +3,5 @@ ENTREGAS/
 *.zip
 ~$*
 *.asv
+
+.claude/
