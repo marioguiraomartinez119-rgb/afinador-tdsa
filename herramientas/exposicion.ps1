@@ -160,7 +160,7 @@ Caja $s 60 265 500 60 "La nota y su desviación en cents, en tiempo real,`rcon F
 Caja $s 60 345 500 24 'Mario Guirao Martínez' 17 $white -semi | Out-Null
 Caja $s 60 370 500 24 'Sergio Antonio Medina Campillo' 17 $white -semi | Out-Null
 Chip $s 60 430 430 30 'Pruébalo:  marioguiraomartinez119-rgb.github.io/afinador-tdsa' (RGB 30 45 78) (RGB 143 176 255) 11.5 | Out-Null
-Movil $s 'app_afinar_rec.png' 655 40 460 | Out-Null
+Movil $s 'portada_app_rec.png' 655 40 460 | Out-Null
 Notas $s @'
 MARIO · 0:00–0:30
 Buenas tardes. Somos Mario y Sergio y hemos hecho el tema A1: un afinador de instrumentos que funciona en el navegador del móvil.
@@ -182,7 +182,7 @@ for($i=0;$i -lt 4;$i++){
   Caja $s 116 ($y+16) 450 22 $pasos[$i][0] 15 $ink -semi | Out-Null
   Caja $s 116 ($y+42) 450 30 $pasos[$i][1] 12 $mut | Out-Null
 }
-Movil $s 'app_guitarra_rec.png' 655 112 384 | Out-Null
+Movil $s 'mem_guitarra_rec.png' 655 112 384 | Out-Null
 Notas $s @'
 MARIO · 0:30–2:30 (demo)
 Preparación: el portátil con la app abierta en «Generador» y el volumen a la mitad; el móvil con la app en GitHub Pages y el micrófono ya activado. Si algo falla, poned el vídeo.
