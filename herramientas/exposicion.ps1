@@ -398,7 +398,8 @@ Lista $s 38 80 560 300 @(
   @('✔',$ok,'Nota y cents en tiempo real en el navegador del móvil (MVP) + cuerda a cuerda, estroboscopio, modo automático y medidas'),
   @('✔',$ok,'YIN elimina los errores de octava del pico de la FFT (0 % frente a 40 %)'),
   @('✔',$ok,'Diezmar ×4 cuesta 11,5 veces menos sin perder precisión, gracias a interpolar sobre d(τ)'),
-  @('✔',$ok,'Notas agudas: ×2. Error de 2 c en guitarra (inarmonicidad) y 0,3 c en flauta, en simulación')
+  @('✔',$ok,'Notas agudas: ×2. Error de 2 c en guitarra (inarmonicidad) y 0,3 c en flauta, en simulación'),
+  @('✔',$ok,'Pruebas reales en un iPhone con un generador: nota correcta en las 7 frecuencias (82–880 Hz), |error| ≤ 0,8 c')
 ) 14.5 | Out-Null
 Caja $s 620 80 310 26 'Limitaciones y mejoras' 16 $orange -bold | Out-Null
 Lista $s 620 110 310 300 @(

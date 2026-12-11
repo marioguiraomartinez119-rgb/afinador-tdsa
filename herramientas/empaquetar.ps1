@@ -27,6 +27,8 @@ $cod = Join-Path $tmp 'codigo'; New-Item -ItemType Directory -Force $cod | Out-N
 foreach ($d in 'webapp', 'matlab', 'validacion', 'figuras', 'herramientas') { Copy-Item (Join-Path $Raiz $d) $cod -Recurse }
 foreach ($f in 'README.md', 'index.html', 'servidor_local.ps1', '.gitignore') { Copy-Item (Join-Path $Raiz $f) $cod }
 Get-ChildItem $cod -Recurse -Include '*.asv', '~$*' | Remove-Item -Force
+# La memoria se edita ya en Word: su fuente HTML antigua no se entrega para que no confunda
+Remove-Item (Join-Path $cod 'herramientas\memoria_fuente.html') -Force -ErrorAction SilentlyContinue
 
 if (Test-Path $zip) { Remove-Item $zip -Force }
 # Con ZipFile y separadores «/» (Compress-Archive de PowerShell 5.1 usa «\» y en Mac/Linux salen mal las carpetas)
